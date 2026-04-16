@@ -5,7 +5,7 @@
             <div class="eyebrow">ADMIN / OPS</div>
             <h2 class="hero-title">Live ingestion monitor</h2>
             <p class="hero-subtitle">
-                Обновлено: {{.GeneratedAt.Format "02.01.2006 15:04:05"}} · Apex: {{.TotalApexPlayers}} · Матчей сегодня: {{.MatchesToday}} · Активных игроков: {{.ActivePlayersToday}}
+                Обновлено: {{formatMSKDateTime .GeneratedAt}} · Apex: {{.TotalApexPlayers}} · Матчей сегодня: {{.MatchesToday}} · Активных игроков: {{.ActivePlayersToday}}
             </p>
         </div>
         <a class="sync-button" href="/admin/ops">Обновить сейчас</a>
@@ -64,7 +64,7 @@
                         <td>{{.Failed}}</td>
                         <td>{{.RateLimited}}</td>
                         <td>{{.LastStatus}}</td>
-                        <td>{{if .LastAt}}{{.LastAt.Format "15:04:05"}}{{else}}—{{end}}</td>
+                        <td>{{formatMSKTimePtr .LastAt}}</td>
                         <td class="admin-error-cell">{{if .LastError}}{{.LastError}}{{else}}—{{end}}</td>
                     </tr>
                     {{end}}
@@ -122,8 +122,8 @@
                     <tr>
                         <td>{{.JobName}}</td>
                         <td>{{.Status}}</td>
-                        <td>{{.StartedAt.Format "15:04:05"}}</td>
-                        <td>{{if .FinishedAt}}{{.FinishedAt.Format "15:04:05"}}{{else}}—{{end}}</td>
+                        <td>{{formatMSKTime .StartedAt}}</td>
+                        <td>{{formatMSKTimePtr .FinishedAt}}</td>
                         <td class="admin-error-cell">{{if .ErrorMessage}}{{.ErrorMessage}}{{else}}—{{end}}</td>
                     </tr>
                     {{end}}
@@ -163,8 +163,8 @@
                         <td>{{.Status}}</td>
                         <td>{{.Offset}}</td>
                         <td>{{.MatchesCount}}</td>
-                        <td>{{if .LastRunAt}}{{.LastRunAt.Format "15:04:05"}}{{else}}—{{end}}</td>
-                        <td>{{if .CompletedAt}}{{.CompletedAt.Format "15:04:05"}}{{else}}—{{end}}</td>
+                        <td>{{formatMSKTimePtr .LastRunAt}}</td>
+                        <td>{{formatMSKTimePtr .CompletedAt}}</td>
                     </tr>
                     {{end}}
                 </tbody>

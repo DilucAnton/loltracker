@@ -5,7 +5,7 @@
             <div class="eyebrow">ИНФО ДНЯ</div>
             <h2 class="hero-title">RU Checker · Сегодня</h2>
             <p class="hero-subtitle">
-                Дата: {{.DateLabel}} · Ладдер обновлен: {{.LeaderboardLastSynced.Format "02.01.2006 15:04:05"}}
+                Дата: {{.DateLabel}} · Ладдер обновлен: {{formatMSKDateTime .LeaderboardLastSynced}}
             </p>
         </div>
     </div>

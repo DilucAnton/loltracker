@@ -5,7 +5,7 @@
             <div class="eyebrow">СЕГОДНЯШНЯЯ АКТИВНОСТЬ</div>
             <h2 class="hero-title">Кто играл сегодня</h2>
             <p class="hero-subtitle">
-                {{.DateLabel}} · Игроков: {{.TotalPlayersToday}} · Матчей: {{.TotalMatchesToday}} · Ладдер обновлен: {{.LeaderboardLastSynced.Format "02.01.2006 15:04:05"}}
+                {{.DateLabel}} · Игроков: {{.TotalPlayersToday}} · Матчей: {{.TotalMatchesToday}} · Ладдер обновлен: {{formatMSKDateTime .LeaderboardLastSynced}}
             </p>
         </div>
     </div>

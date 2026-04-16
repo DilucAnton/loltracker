@@ -5,7 +5,7 @@
             <div class="eyebrow">RANKED SOLO 5x5</div>
             <h2 class="hero-title">Apex Ladder RU</h2>
             <p class="hero-subtitle">
-                Обновлено: {{.LastUpdated.Format "02.01.2006 15:04:05"}}
+                Обновлено: {{formatMSKDateTime .LastUpdated}}
                 {{if gt .TotalCount 0}} · {{.TotalCount}} игроков · Страница {{.CurrentPage}} / {{.TotalPages}}{{end}}
             </p>
         </div>

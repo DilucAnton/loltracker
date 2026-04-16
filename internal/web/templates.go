@@ -5,6 +5,7 @@ import (
 	"html/template"
 	"net/url"
 	"strings"
+	"time"
 )
 
 func NewTemplates() (map[string]*template.Template, error) {
@@ -53,6 +54,30 @@ func NewTemplates() (map[string]*template.Template, error) {
 				return "↑"
 			}
 			return "↓"
+		},
+		"formatMSKDateTime": func(value time.Time) string {
+			if value.IsZero() {
+				return "—"
+			}
+			return value.In(moscowLocation()).Format("02.01.2006 15:04:05")
+		},
+		"formatMSKTime": func(value time.Time) string {
+			if value.IsZero() {
+				return "—"
+			}
+			return value.In(moscowLocation()).Format("15:04:05")
+		},
+		"formatMSKDateTimePtr": func(value *time.Time) string {
+			if value == nil || value.IsZero() {
+				return "—"
+			}
+			return value.In(moscowLocation()).Format("02.01.2006 15:04:05")
+		},
+		"formatMSKTimePtr": func(value *time.Time) string {
+			if value == nil || value.IsZero() {
+				return "—"
+			}
+			return value.In(moscowLocation()).Format("15:04:05")
 		},
 	}
 
@@ -125,4 +150,19 @@ func defaultTodaySortDir(sortBy string) string {
 		return "asc"
 	}
 	return "desc"
+}
+
+var cachedMoscowLocation *time.Location
+
+func moscowLocation() *time.Location {
+	if cachedMoscowLocation != nil {
+		return cachedMoscowLocation
+	}
+	location, err := time.LoadLocation("Europe/Moscow")
+	if err != nil {
+		cachedMoscowLocation = time.UTC
+		return cachedMoscowLocation
+	}
+	cachedMoscowLocation = location
+	return cachedMoscowLocation
 }
