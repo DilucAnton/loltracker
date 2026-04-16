@@ -11,7 +11,7 @@ services:
       - "4000"
 
   caddy:
-    image: ghcr.io/caddyserver/caddy:2.10.2-alpine
+    image: ghcr.io/caddyserver/caddy:latest
     container_name: loltracker-caddy
     restart: unless-stopped
     depends_on:
