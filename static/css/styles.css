@@ -411,20 +411,24 @@ body {
 
 .leaderboard-filters-grid {
 	display: grid;
-	grid-template-columns: minmax(260px, 620px);
+	grid-template-columns: minmax(0, 1fr);
 	gap: 10px;
 	align-items: start;
+	width: 100%;
 }
 
 .leaderboard-search-wrap {
 	position: relative;
 	z-index: 40;
+	width: 100%;
 }
 
 .leaderboard-search-row {
-	display: flex;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 52px;
 	align-items: center;
-	gap: 8px;
+	gap: 10px;
+	width: 100%;
 }
 
 .leaderboard-filter-label {
@@ -449,7 +453,7 @@ body {
 }
 
 .leaderboard-search-submit {
-	width: 44px;
+	width: 52px;
 	height: 44px;
 	border: 1px solid rgba(131, 170, 243, 0.28);
 	border-radius: 12px;
