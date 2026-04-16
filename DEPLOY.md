@@ -5,7 +5,7 @@
 - VPS подготовлен: Docker + Docker Compose установлены.
 - Firewall включен: открыты только `22`, `80`, `443`.
 - Создан пользователь `deploy`.
-- Рабочая папка на сервере: `/opt/ruchecker`.
+- Рабочая папка на сервере: `/opt/loltracker`.
 
 ## 2) Локально в проекте
 
@@ -19,20 +19,7 @@ cp .env.production.example .env.production
 
 - `RIOT_API_KEY`
 - `DATABASE_URL`
-- `ADMIN_BASIC_AUTH` (bcrypt для Caddy)
-- `APP_IMAGE` (будет `ghcr.io/<github_owner>/<image_name>:latest`)
-
-Хэш для `ADMIN_BASIC_AUTH`:
-
-```bash
-docker run --rm caddy:2 caddy hash-password --plaintext "YOUR_PASSWORD"
-```
-
-Формат:
-
-```text
-ADMIN_BASIC_AUTH=admin <bcrypt_hash>
-```
+- `APP_IMAGE` (будет `ghcr.io/<github_owner>/loltracker:latest`)
 
 ## 3) GitHub репозиторий
 
@@ -74,7 +61,7 @@ TTL можно оставить по умолчанию.
 
 ## 6) Файл `.env.production` на сервере
 
-Загрузи вручную на VPS в `/opt/ruchecker/.env.production`.
+Загрузи вручную на VPS в `/opt/loltracker/.env.production`.
 
 ## 7) Первый запуск
 
@@ -88,7 +75,7 @@ TTL можно оставить по умолчанию.
 
 ```bash
 ssh deploy@72.56.37.5
-cd /opt/ruchecker
+cd /opt/loltracker
 docker compose --env-file .env.production ps
 docker compose --env-file .env.production logs -f
 ```
@@ -98,7 +85,7 @@ docker compose --env-file .env.production logs -f
 На сервере:
 
 ```bash
-cd /opt/ruchecker
+cd /opt/loltracker
 APP_IMAGE=ghcr.io/<owner>/<image>:<old_sha_tag> docker compose --env-file .env.production up -d app caddy
 ```
 

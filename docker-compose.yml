@@ -1,7 +1,7 @@
 services:
   app:
-    image: ${APP_IMAGE:-ghcr.io/dilucanton/ruchecker:latest}
-    container_name: ruchecker-app
+    image: ${APP_IMAGE:-ghcr.io/dilucanton/loltracker:latest}
+    container_name: loltracker-app
     restart: unless-stopped
     env_file:
       - .env.production
@@ -11,8 +11,8 @@ services:
       - "4000"
 
   caddy:
-    image: caddy:2.10-alpine
-    container_name: ruchecker-caddy
+    image: ghcr.io/caddyserver/caddy:2.10.2-alpine
+    container_name: loltracker-caddy
     restart: unless-stopped
     depends_on:
       - app
