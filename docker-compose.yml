@@ -7,25 +7,5 @@ services:
       - .env.production
     environment:
       - PORT=4000
-    expose:
-      - "4000"
-
-  caddy:
-    image: ghcr.io/caddyserver/caddy:latest
-    container_name: loltracker-caddy
-    restart: unless-stopped
-    depends_on:
-      - app
-    env_file:
-      - .env.production
     ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
-
-volumes:
-  caddy_data:
-  caddy_config:
+      - "127.0.0.1:4000:4000"

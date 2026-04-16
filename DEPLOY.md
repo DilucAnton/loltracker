@@ -3,6 +3,7 @@
 ## 1) Что уже сделано
 
 - VPS подготовлен: Docker + Docker Compose установлены.
+- Caddy работает на VPS как system service (reverse proxy + HTTPS).
 - Firewall включен: открыты только `22`, `80`, `443`.
 - Создан пользователь `deploy`.
 - Рабочая папка на сервере: `/opt/loltracker`.
@@ -87,6 +88,7 @@ docker compose --env-file .env.production logs -f
 ```bash
 cd /opt/loltracker
 APP_IMAGE=ghcr.io/<owner>/<image>:<old_sha_tag> docker compose --env-file .env.production up -d app caddy
+APP_IMAGE=ghcr.io/<owner>/<image>:<old_sha_tag> docker compose --env-file .env.production up -d app
 ```
 
 `<old_sha_tag>` берется из списка image tags в GHCR.
