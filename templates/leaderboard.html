@@ -1,0 +1,303 @@
+{{define "content"}}
+<section id="top" class="page-shell">
+    <div class="hero">
+        <div>
+            <div class="eyebrow">RANKED SOLO 5x5</div>
+            <h2 class="hero-title">Apex Ladder RU</h2>
+            <p class="hero-subtitle">
+                Обновлено: {{.LastUpdated.Format "02.01.2006 15:04:05"}}
+                {{if gt .TotalCount 0}} · {{.TotalCount}} игроков · Страница {{.CurrentPage}} / {{.TotalPages}}{{end}}
+            </p>
+        </div>
+
+        <form method="POST" action="/admin/sync">
+            <button class="sync-button" type="submit">Обновить снапшот</button>
+        </form>
+    </div>
+
+    <div class="panel leaderboard-filters-panel">
+        <form class="leaderboard-filters-grid" method="GET" action="/leaderboard">
+            <div class="leaderboard-search-wrap">
+                <label class="leaderboard-filter-label" for="playerSearchInput">Поиск игрока</label>
+                <div class="leaderboard-search-row">
+                    <input
+                        id="playerSearchInput"
+                        name="q"
+                        type="text"
+                        value="{{.Filters.Query}}"
+                        class="leaderboard-search-input"
+                        autocomplete="off"
+                        placeholder="Введите ник или ник#тег"
+                    >
+                    <button class="leaderboard-search-submit" type="submit" aria-label="Найти игрока">→</button>
+                </div>
+                <div id="playerSearchDropdown" class="player-search-dropdown hidden" aria-live="polite"></div>
+            </div>
+        </form>
+    </div>
+
+    <div class="leaderboard-card">
+        <table class="leaderboard-table">
+            <thead>
+                <tr>
+                    <th class="cell-rank">#</th>
+                    <th>Игрок</th>
+                    <th>Ранг</th>
+                    <th>WR</th>
+                    <th>Top 5 champions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{range .Players}}
+                <tr>
+                    <td class="cell-rank">
+                        <span class="rank-pill">{{.RankPosition}}</span>
+                    </td>
+
+                    <td>
+                        <div class="player-cell">
+                            <div class="profile-icon-wrap">
+                                {{if .ProfileIconURL}}
+                                <img class="player-icon" src="{{.ProfileIconURL}}" alt="{{.Name}} icon">
+                                {{else}}
+                                <div class="player-icon player-icon-placeholder"></div>
+                                {{end}}
+                                {{if gt .SummonerLevel 0}}
+                                <span class="summoner-level-badge">{{.SummonerLevel}}</span>
+                                {{end}}
+                            </div>
+
+                            <div class="player-meta">
+                                <div class="player-name">
+                                    {{if and .Slug (ne .Name "Unknown")}}
+                                    <a href="/player/{{.Slug}}" class="player-link">
+                                        {{if .TagLine}}
+                                            {{.Name}}#{{.TagLine}}
+                                        {{else}}
+                                            {{.Name}}
+                                        {{end}}
+                                    </a>
+                                    {{else}}
+                                        {{if .TagLine}}
+                                            {{.Name}}#{{.TagLine}}
+                                        {{else}}
+                                            {{.Name}}
+                                        {{end}}
+                                    {{end}}
+                                </div>
+                                <div class="player-region">RU</div>
+                            </div>
+                        </div>
+                    </td>
+
+                    <td>
+                        <div class="rank-main">
+                            {{if .RankIconURL}}
+                            <span class="rank-mini-emblem-wrap">
+                                <img class="rank-mini-emblem" src="{{.RankIconURL}}" alt="{{.Tier}}">
+                            </span>
+                            {{end}}
+                            <span>{{.Tier}} · {{.LP}} LP</span>
+                        </div>
+                    </td>
+
+                    <td>
+                        <div class="wr-cell">{{printf "%.1f" .WinRate}}%</div>
+                    </td>
+
+                    <td class="champions-cell">
+                        <div class="champion-strip">
+                            {{if .MostPlayed}}
+                                {{range .MostPlayed}}
+                                <img class="champion-icon" src="{{.IconURL}}" alt="{{.ChampionName}}" title="{{.ChampionName}} · {{.Games}} игр">
+                                {{end}}
+                            {{else}}
+                                <span class="champions-empty">Нет данных</span>
+                            {{end}}
+                        </div>
+                    </td>
+                </tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+
+    {{if gt .TotalPages 1}}
+    <div class="pagination-wrap">
+        <div class="pagination">
+            {{if gt .CurrentPage 1}}
+            <a class="pagination-button nav-button" href="{{leaderboardURL 1 .QueryString}}#top">«</a>
+            <a class="pagination-button nav-button" href="{{leaderboardURL (sub .CurrentPage 1) .QueryString}}#top">‹</a>
+            {{end}}
+
+            {{range .VisiblePages}}
+                {{if eq . $.CurrentPage}}
+                <span class="pagination-button active">{{.}}</span>
+                {{else}}
+                <a class="pagination-button" href="{{leaderboardURL . $.QueryString}}#top">{{.}}</a>
+                {{end}}
+            {{end}}
+
+            {{if lt .CurrentPage .TotalPages}}
+            <a class="pagination-button nav-button" href="{{leaderboardURL (add .CurrentPage 1) .QueryString}}#top">›</a>
+            <a class="pagination-button nav-button" href="{{leaderboardURL .TotalPages .QueryString}}#top">»</a>
+            {{end}}
+        </div>
+
+        <a class="back-to-top" href="#top">Наверх ↑</a>
+    </div>
+    {{end}}
+</section>
+
+<script>
+(() => {
+    const input = document.getElementById("playerSearchInput");
+    const dropdown = document.getElementById("playerSearchDropdown");
+    const searchWrap = document.querySelector(".leaderboard-search-wrap");
+    if (!input || !dropdown) return;
+
+    let debounceTimer = null;
+    let activeRequest = 0;
+
+    const closeDropdown = () => {
+        dropdown.classList.add("hidden");
+        dropdown.innerHTML = "";
+    };
+
+    const escapeHtml = (value) => String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+
+    const buildItem = (item) => {
+        const safeName = escapeHtml(item.name || "");
+        const safeTag = escapeHtml(item.tagLine || "");
+        const safeTier = escapeHtml(item.tier);
+        const safeSlug = encodeURIComponent(item.slug || "");
+        const highlightedName = highlightQuery(safeName, currentQuery);
+        const highlightedTag = safeTag ? highlightQuery(safeTag, currentQuery) : "";
+        const namePart = highlightedTag ? `${highlightedName}<span class="search-hash">#</span>${highlightedTag}` : highlightedName;
+        const championPart = item.topChampion
+            ? ` · ${escapeHtml(item.topChampion)} (${item.topChampionGames} игр, ${item.topChampionWR.toFixed(1)}% WR)`
+            : "";
+        const icon = item.profileIconURL
+            ? `<img class="search-item-icon" src="${escapeHtml(item.profileIconURL)}" alt="${safeName}">`
+            : `<span class="search-item-icon search-item-icon-placeholder"></span>`;
+        const levelBadge = item.summonerLevel && item.summonerLevel > 0
+            ? `<span class="summoner-level-badge search-level-badge">${item.summonerLevel}</span>`
+            : "";
+
+        return `
+            <a class="search-item" href="/player/${safeSlug}">
+                <span class="profile-icon-wrap">${icon}${levelBadge}</span>
+                <span class="search-item-meta">
+                    <span class="search-item-name">${namePart}</span>
+                    <span class="search-item-sub">#${item.rankPosition} · ${safeTier} ${item.lp} LP · WR ${item.winRate.toFixed(1)}%${championPart}</span>
+                </span>
+            </a>
+        `;
+    };
+
+    const escapeRegex = (value) => String(value ?? "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    let currentQuery = "";
+
+    const highlightQuery = (safeText, query) => {
+        const q = String(query ?? "").trim();
+        if (!q) return safeText;
+        const pattern = new RegExp(`(${escapeRegex(q)})`, "ig");
+        return safeText.replace(pattern, `<span class="search-hit">$1</span>`);
+    };
+
+    const renderResults = (results) => {
+        if (!results.length) {
+            dropdown.innerHTML = `
+                <div class="search-dropdown-head">Профили игроков</div>
+                <div class="search-empty">Ничего не найдено</div>
+            `;
+            dropdown.classList.remove("hidden");
+            return;
+        }
+
+        dropdown.innerHTML = `
+            <div class="search-dropdown-head">Профили игроков</div>
+            ${results.map(buildItem).join("")}
+        `;
+        dropdown.classList.remove("hidden");
+    };
+
+    const showDefaultDropdown = () => {
+        dropdown.innerHTML = `
+            <div class="search-dropdown-head">Профили игроков</div>
+            <div class="search-empty search-empty-hint">Начните вводить ник или тег игрока (например: Alisa или #RU1)</div>
+        `;
+        dropdown.classList.remove("hidden");
+    };
+
+    const requestResults = async (query) => {
+        currentQuery = query;
+        activeRequest += 1;
+        const requestID = activeRequest;
+
+        try {
+            const response = await fetch(`/api/players/search?q=${encodeURIComponent(query)}`, {
+                headers: { "Accept": "application/json" }
+            });
+            if (!response.ok) {
+                dropdown.innerHTML = `
+                    <div class="search-dropdown-head">Профили игроков</div>
+                    <div class="search-empty">Ошибка поиска, попробуйте ещё раз</div>
+                `;
+                dropdown.classList.remove("hidden");
+                return;
+            }
+            const payload = await response.json();
+            if (requestID !== activeRequest) {
+                return;
+            }
+            renderResults(Array.isArray(payload) ? payload : []);
+        } catch {
+            closeDropdown();
+        }
+    };
+
+    input.addEventListener("input", () => {
+        const query = input.value.trim();
+        clearTimeout(debounceTimer);
+
+        if (query.length === 0) {
+            showDefaultDropdown();
+            if (window.location.search) {
+                window.history.replaceState({}, "", "/leaderboard");
+            }
+            return;
+        }
+
+        debounceTimer = setTimeout(() => requestResults(query), 70);
+    });
+
+    input.addEventListener("focus", () => {
+        const query = input.value.trim();
+        if (query.length >= 1) {
+            requestResults(query);
+            return;
+        }
+        showDefaultDropdown();
+    });
+
+    document.addEventListener("click", (event) => {
+        if (!searchWrap) return;
+        if (!searchWrap.contains(event.target)) {
+            closeDropdown();
+        }
+    });
+
+    input.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") {
+            closeDropdown();
+        }
+    });
+})();
+</script>
+{{end}}

@@ -1,0 +1,47 @@
+{{define "base"}}
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.Title}}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/styles.css?v=20260415-level-1">
+</head>
+<body>
+    <div class="app-bg">
+        <div class="bg-orb bg-orb-a"></div>
+        <div class="bg-orb bg-orb-b"></div>
+        <div class="bg-grid"></div>
+    </div>
+
+    <header class="site-header">
+        <div class="container">
+            <div class="site-header-shell">
+                <div class="site-header-row">
+                    <a class="brand" href="/">
+                        <span class="brand-kicker">RU Apex Tracker</span>
+                        <span class="brand-title">RU Checker</span>
+                        <span class="brand-sub">Актуальная аналитика по серверу RU</span>
+                    </a>
+
+                    <nav class="header-nav">
+                        <a class="header-link {{if eq .PageKind "home"}}active{{end}}" href="/">Главная</a>
+                        {{if ne .PageKind "player"}}
+                        <a class="header-link {{if eq .PageKind "today"}}active{{end}}" href="/today">Кто играл сегодня</a>
+                        {{end}}
+                        <a class="header-link {{if eq .PageKind "leaderboard"}}active{{end}}" href="/leaderboard">Лидерборд</a>
+                    </nav>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="container site-main">
+        {{template "content" .}}
+    </main>
+</body>
+</html>
+{{end}}

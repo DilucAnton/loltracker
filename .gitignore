@@ -1,0 +1,6 @@
+.env
+.env.production
+.bin/
+.DS_Store
+*.pem
+*.key

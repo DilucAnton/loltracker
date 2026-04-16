@@ -1,0 +1,15 @@
+.git
+.github
+.idea
+.vscode
+.DS_Store
+.env
+.env.*
+!.env.production.example
+.bin
+tmp
+node_modules
+coverage
+*.log
+README.md
+scripts

@@ -1,0 +1,147 @@
+{{define "content"}}
+<section class="page-shell home-page">
+    <div class="hero">
+        <div>
+            <div class="eyebrow">ИНФО ДНЯ</div>
+            <h2 class="hero-title">RU Checker · Сегодня</h2>
+            <p class="hero-subtitle">
+                Дата: {{.DateLabel}} · Ладдер обновлен: {{.LeaderboardLastSynced.Format "02.01.2006 15:04:05"}}
+            </p>
+        </div>
+    </div>
+
+    <div class="home-grid">
+        <article class="panel home-stat-card">
+            <p class="home-stat-label">Игроков в Apex ladder</p>
+            <p class="home-stat-value">{{.TotalApexPlayers}}</p>
+        </article>
+
+        <article class="panel home-stat-card">
+            <p class="home-stat-label">Матчей сегодня (ranked solo)</p>
+            <p class="home-stat-value">{{.MatchesToday}}</p>
+        </article>
+
+        <article class="panel home-stat-card">
+            <p class="home-stat-label">Активных игроков сегодня</p>
+            <p class="home-stat-value">{{.ActivePlayersToday}}</p>
+        </article>
+
+        <article class="panel home-stat-card">
+            <p class="home-stat-label">Season backfill</p>
+            <p class="home-stat-value">{{.BackfillCompleted}} / {{add .BackfillCompleted .BackfillRemaining}}</p>
+            <p class="home-stat-hint">Завершено / всего игроков</p>
+        </article>
+
+        <article class="panel home-stat-card">
+            <p class="home-stat-label">Среднее матчей на активного</p>
+            <p class="home-stat-value">{{printf "%.2f" .AvgMatchesPerActive}}</p>
+        </article>
+
+        <article class="panel home-stat-card">
+            <p class="home-stat-label">Уникальных чемпионов за день</p>
+            <p class="home-stat-value">{{.ChampionDiversity}}</p>
+        </article>
+    </div>
+
+    <div class="home-highlights">
+        <article class="panel home-highlight">
+            <h3>Самый активный игрок дня</h3>
+            {{if .HasMostActivePlayer}}
+            <div class="home-player-row">
+                <div class="profile-icon-wrap">
+                    {{if .MostActivePlayer.ProfileIconURL}}
+                    <img class="player-icon" src="{{.MostActivePlayer.ProfileIconURL}}" alt="{{.MostActivePlayer.Name}} icon">
+                    {{else}}
+                    <div class="player-icon player-icon-placeholder"></div>
+                    {{end}}
+                    {{if gt .MostActivePlayer.SummonerLevel 0}}
+                    <span class="summoner-level-badge">{{.MostActivePlayer.SummonerLevel}}</span>
+                    {{end}}
+                </div>
+                <div>
+                    <p class="home-highlight-title">
+                        {{if .MostActivePlayer.Slug}}
+                        <a class="player-link" href="/player/{{.MostActivePlayer.Slug}}">
+                            {{if .MostActivePlayer.TagLine}}
+                                {{.MostActivePlayer.Name}}#{{.MostActivePlayer.TagLine}}
+                            {{else}}
+                                {{.MostActivePlayer.Name}}
+                            {{end}}
+                        </a>
+                        {{else}}
+                            {{if .MostActivePlayer.TagLine}}
+                                {{.MostActivePlayer.Name}}#{{.MostActivePlayer.TagLine}}
+                            {{else}}
+                                {{.MostActivePlayer.Name}}
+                            {{end}}
+                        {{end}}
+                    </p>
+                    <p class="home-highlight-sub">{{.MostActivePlayer.Matches}} матчей за сегодня</p>
+                </div>
+            </div>
+            {{else}}
+            <p class="home-empty">За сегодня матчей пока не найдено.</p>
+            {{end}}
+        </article>
+
+        <article class="panel home-highlight">
+            <h3>Самый популярный чемпион дня</h3>
+            {{if .HasTopChampion}}
+            <div class="home-player-row">
+                {{if .TopChampion.IconURL}}
+                <img class="player-icon" src="{{.TopChampion.IconURL}}" alt="{{.TopChampion.ChampionName}}">
+                {{else}}
+                <div class="player-icon player-icon-placeholder"></div>
+                {{end}}
+                <div>
+                    <p class="home-highlight-title">{{.TopChampion.ChampionName}}</p>
+                    <p class="home-highlight-sub">{{.TopChampion.Games}} игр · {{printf "%.1f" .TopChampion.WinRate}}% WR · KDA {{printf "%.2f" .TopChampion.KDA}}</p>
+                    <p class="home-highlight-sub">Среднее: {{printf "%.1f" .TopChampion.AvgKills}} / {{printf "%.1f" .TopChampion.AvgDeaths}} / {{printf "%.1f" .TopChampion.AvgAssists}}</p>
+                </div>
+            </div>
+            {{else}}
+            <p class="home-empty">Пока нет данных по популярному чемпиону дня.</p>
+            {{end}}
+        </article>
+    </div>
+
+    <article class="panel home-preview">
+        <div class="home-preview-head">
+            <h3>Кто играл сегодня</h3>
+            <a class="header-link" href="/today">Смотреть всех</a>
+        </div>
+
+        {{if .TodayPlayersPreview}}
+        <div class="home-preview-list">
+            {{range .TodayPlayersPreview}}
+            <a class="home-preview-item" {{if .Slug}}href="/player/{{.Slug}}"{{end}}>
+                <div class="profile-icon-wrap">
+                    {{if .ProfileIconURL}}
+                    <img class="player-icon" src="{{.ProfileIconURL}}" alt="{{.Name}} icon">
+                    {{else}}
+                    <div class="player-icon player-icon-placeholder"></div>
+                    {{end}}
+                    {{if gt .SummonerLevel 0}}
+                    <span class="summoner-level-badge">{{.SummonerLevel}}</span>
+                    {{end}}
+                </div>
+
+                <div class="home-preview-meta">
+                    <p class="home-preview-name">
+                        {{if .TagLine}}
+                            {{.Name}}#{{.TagLine}}
+                        {{else}}
+                            {{.Name}}
+                        {{end}}
+                    </p>
+                    <p class="home-preview-sub">{{.MatchesToday}} матчей · {{printf "%.1f" .WinRateToday}}% WR</p>
+                </div>
+            </a>
+            {{end}}
+        </div>
+        {{else}}
+        <p class="home-empty">Пока нет игроков за сегодня.</p>
+        {{end}}
+    </article>
+</section>
+{{end}}

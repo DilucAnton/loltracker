@@ -1,0 +1,181 @@
+{{define "content"}}
+<section class="page-shell admin-ops-page">
+    <div class="hero">
+        <div>
+            <div class="eyebrow">ADMIN / OPS</div>
+            <h2 class="hero-title">Live ingestion monitor</h2>
+            <p class="hero-subtitle">
+                Обновлено: {{.GeneratedAt.Format "02.01.2006 15:04:05"}} · Apex: {{.TotalApexPlayers}} · Матчей сегодня: {{.MatchesToday}} · Активных игроков: {{.ActivePlayersToday}}
+            </p>
+        </div>
+        <a class="sync-button" href="/admin/ops">Обновить сейчас</a>
+    </div>
+
+    <div class="home-grid">
+        <article class="panel home-stat-card">
+            <p class="home-stat-label">Backfill total</p>
+            <p class="home-stat-value">{{.Overview.Total}}</p>
+        </article>
+        <article class="panel home-stat-card">
+            <p class="home-stat-label">Completed</p>
+            <p class="home-stat-value">{{.Overview.Completed}}</p>
+        </article>
+        <article class="panel home-stat-card">
+            <p class="home-stat-label">Running</p>
+            <p class="home-stat-value">{{.Overview.Running}}</p>
+        </article>
+        <article class="panel home-stat-card">
+            <p class="home-stat-label">Rate limited</p>
+            <p class="home-stat-value">{{.Overview.RateLimited}}</p>
+        </article>
+        <article class="panel home-stat-card">
+            <p class="home-stat-label">Pending</p>
+            <p class="home-stat-value">{{.Overview.Pending}}</p>
+        </article>
+        <article class="panel home-stat-card">
+            <p class="home-stat-label">No state rows</p>
+            <p class="home-stat-value">{{.Overview.NoState}}</p>
+        </article>
+    </div>
+
+    <div class="panel admin-ops-panel">
+        <h3>Riot API calls (runtime counters)</h3>
+        <div class="leaderboard-card">
+            <table class="leaderboard-table">
+                <thead>
+                    <tr>
+                        <th>Call</th>
+                        <th>Calls</th>
+                        <th>Success</th>
+                        <th>Failed</th>
+                        <th>429</th>
+                        <th>Last status</th>
+                        <th>Last at</th>
+                        <th>Last error</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{if .RiotAPIMetrics}}
+                    {{range .RiotAPIMetrics}}
+                    <tr>
+                        <td>{{.Key}}</td>
+                        <td>{{.Calls}}</td>
+                        <td>{{.Success}}</td>
+                        <td>{{.Failed}}</td>
+                        <td>{{.RateLimited}}</td>
+                        <td>{{.LastStatus}}</td>
+                        <td>{{if .LastAt}}{{.LastAt.Format "15:04:05"}}{{else}}—{{end}}</td>
+                        <td class="admin-error-cell">{{if .LastError}}{{.LastError}}{{else}}—{{end}}</td>
+                    </tr>
+                    {{end}}
+                    {{else}}
+                    <tr>
+                        <td colspan="8" class="admin-empty-cell">Пока нет вызовов Riot API после рестарта процесса.</td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="panel admin-ops-panel">
+        <h3>Что делает каждый Riot-запрос</h3>
+        <div class="leaderboard-card">
+            <table class="leaderboard-table">
+                <thead>
+                    <tr>
+                        <th>Call</th>
+                        <th>Назначение</th>
+                        <th>Когда вызывается</th>
+                        <th>Нагрузка / лимиты</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{range .APICallGuide}}
+                    <tr>
+                        <td>{{.Call}}</td>
+                        <td>{{.Purpose}}</td>
+                        <td>{{.WhenUsed}}</td>
+                        <td>{{.CostNote}}</td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="panel admin-ops-panel">
+        <h3>Последние sync runs</h3>
+        <div class="leaderboard-card">
+            <table class="leaderboard-table">
+                <thead>
+                    <tr>
+                        <th>Job</th>
+                        <th>Status</th>
+                        <th>Started</th>
+                        <th>Finished</th>
+                        <th>Error</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{range .RecentSyncRuns}}
+                    <tr>
+                        <td>{{.JobName}}</td>
+                        <td>{{.Status}}</td>
+                        <td>{{.StartedAt.Format "15:04:05"}}</td>
+                        <td>{{if .FinishedAt}}{{.FinishedAt.Format "15:04:05"}}{{else}}—{{end}}</td>
+                        <td class="admin-error-cell">{{if .ErrorMessage}}{{.ErrorMessage}}{{else}}—{{end}}</td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="panel admin-ops-panel">
+        <h3>Backfill progress (recent players)</h3>
+        <div class="leaderboard-card">
+            <table class="leaderboard-table">
+                <thead>
+                    <tr>
+                        <th>Player</th>
+                        <th>Rank #</th>
+                        <th>Status</th>
+                        <th>Offset</th>
+                        <th>Matches loaded</th>
+                        <th>Last run</th>
+                        <th>Completed</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{range .RecentBackfill}}
+                    <tr>
+                        <td>
+                            {{if .Slug}}
+                            <a class="player-link" href="/player/{{.Slug}}">
+                                {{if .TagLine}}{{.Name}}#{{.TagLine}}{{else}}{{.Name}}{{end}}
+                            </a>
+                            {{else}}
+                            {{if .TagLine}}{{.Name}}#{{.TagLine}}{{else}}{{.Name}}{{end}}
+                            {{end}}
+                        </td>
+                        <td>{{.RankPosition}}</td>
+                        <td>{{.Status}}</td>
+                        <td>{{.Offset}}</td>
+                        <td>{{.MatchesCount}}</td>
+                        <td>{{if .LastRunAt}}{{.LastRunAt.Format "15:04:05"}}{{else}}—{{end}}</td>
+                        <td>{{if .CompletedAt}}{{.CompletedAt.Format "15:04:05"}}{{else}}—{{end}}</td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+<script>
+(() => {
+    setTimeout(() => window.location.reload(), 5000);
+})();
+</script>
+{{end}}

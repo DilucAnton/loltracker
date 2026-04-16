@@ -1,0 +1,254 @@
+{{define "content"}}
+<section class="page-shell player-page">
+    <div class="player-layout">
+        <aside class="player-sidebar">
+            <div class="panel">
+                <div class="player-sidebar-top">
+                    <div class="profile-icon-wrap profile-icon-wrap-large">
+                        {{if .Player.ProfileIconURL}}
+                        <img class="player-profile-icon" src="{{.Player.ProfileIconURL}}" alt="{{.Player.Name}} icon">
+                        {{else}}
+                        <div class="player-profile-icon player-icon-placeholder"></div>
+                        {{end}}
+                        {{if gt .Player.SummonerLevel 0}}
+                        <span class="summoner-level-badge summoner-level-badge-large">{{.Player.SummonerLevel}}</span>
+                        {{end}}
+                    </div>
+
+                    <div class="player-profile-meta">
+                        <h2 class="player-profile-name">
+                            {{if .Player.TagLine}}
+                                {{.Player.Name}}#{{.Player.TagLine}}
+                            {{else}}
+                                {{.Player.Name}}
+                            {{end}}
+                        </h2>
+                        <div class="player-region">RU</div>
+                    </div>
+                </div>
+
+                <div class="player-rank-panel">
+                    {{if .Player.RankIconURL}}
+                    <div class="player-rank-emblem-wrap">
+                        <img class="player-rank-emblem" src="{{.Player.RankIconURL}}" alt="{{.Player.Tier}}">
+                    </div>
+                    {{end}}
+                    <div class="player-rank-tier">{{if .Player.Tier}}{{.Player.Tier}}{{else}}Unranked{{end}}</div>
+                    <div class="player-rank-lp">{{.Player.LP}} LP</div>
+                    <div class="player-rank-position">
+                        {{if gt .Player.RankPosition 0}}
+                            #{{.Player.RankPosition}} в apex ladder
+                        {{else}}
+                            Не в apex ladder
+                        {{end}}
+                    </div>
+                </div>
+
+                <div class="player-mini-stats">
+                    <div class="mini-stat">
+                        <div class="mini-stat-label">Победы</div>
+                        <div class="mini-stat-value">{{.Player.Wins}}</div>
+                    </div>
+                    <div class="mini-stat">
+                        <div class="mini-stat-label">Поражения</div>
+                        <div class="mini-stat-value">{{.Player.Losses}}</div>
+                    </div>
+                    <div class="mini-stat">
+                        <div class="mini-stat-label">Win Rate</div>
+                        <div class="mini-stat-value">{{printf "%.1f" .Player.WinRate}}%</div>
+                    </div>
+                </div>
+
+                <div class="player-sidebar-updated">
+                    Обновлено: {{.LastUpdated.Format "02.01.2006 15:04:05"}}
+                </div>
+            </div>
+        </aside>
+
+        <div class="player-main">
+            <div class="panel" data-period-root data-initial-period="{{.SelectedPeriod}}">
+                <div class="player-main-header">
+                    <div>
+                        <h3>Top Champions</h3>
+                    </div>
+
+                    <div class="player-main-actions">
+                        <div class="period-switcher">
+                            <button
+                                type="button"
+                                class="period-button {{if eq .SelectedPeriod "30d"}}active{{end}}"
+                                data-period-target="30d"
+                            >
+                                30 дней
+                            </button>
+                            <button
+                                type="button"
+                                class="period-button {{if eq .SelectedPeriod "season_2026"}}active{{end}}"
+                                data-period-target="season_2026"
+                            >
+                                Сезон 2026
+                            </button>
+                        </div>
+
+                        {{if .Player.TagLine}}
+                        <a
+                            class="opgg-button"
+                            href="https://op.gg/lol/summoners/ru/{{urlquery .Player.Name}}-{{urlquery .Player.TagLine}}"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                        >
+                            Open in OP.GG
+                        </a>
+                        {{end}}
+                    </div>
+                </div>
+
+                <div class="champions-period-panel {{if eq .SelectedPeriod "30d"}}active{{end}}" data-period-panel="30d">
+                    <p class="period-state">{{.PeriodState30d}}</p>
+
+                    {{if .TopChampions30d}}
+                    <div class="champion-podium">
+                        {{if ge (len .TopChampions30d) 2}}
+                            {{$c := index .TopChampions30d 1}}
+                            <div class="podium-slot second">
+                                <div class="podium-place">2</div>
+                                <img class="podium-icon" src="{{$c.IconURL}}" alt="{{$c.ChampionName}}" title="{{$c.ChampionName}}">
+                                <div class="podium-name">{{$c.ChampionName}}</div>
+                                <div class="podium-games">{{$c.Games}} игр</div>
+                                <div class="podium-winrate">{{printf "%.0f" $c.WinRate}}% WR</div>
+                            </div>
+                        {{else}}
+                            <div class="podium-slot second podium-slot-empty">
+                                <div class="podium-place">2</div>
+                                <div class="podium-empty-text">Нет данных</div>
+                            </div>
+                        {{end}}
+
+                        {{if ge (len .TopChampions30d) 1}}
+                            {{$c := index .TopChampions30d 0}}
+                            <div class="podium-slot first">
+                                <div class="podium-place">1</div>
+                                <img class="podium-icon" src="{{$c.IconURL}}" alt="{{$c.ChampionName}}" title="{{$c.ChampionName}}">
+                                <div class="podium-name">{{$c.ChampionName}}</div>
+                                <div class="podium-games">{{$c.Games}} игр</div>
+                                <div class="podium-winrate">{{printf "%.0f" $c.WinRate}}% WR</div>
+                            </div>
+                        {{end}}
+
+                        {{if ge (len .TopChampions30d) 3}}
+                            {{$c := index .TopChampions30d 2}}
+                            <div class="podium-slot third">
+                                <div class="podium-place">3</div>
+                                <img class="podium-icon" src="{{$c.IconURL}}" alt="{{$c.ChampionName}}" title="{{$c.ChampionName}}">
+                                <div class="podium-name">{{$c.ChampionName}}</div>
+                                <div class="podium-games">{{$c.Games}} игр</div>
+                                <div class="podium-winrate">{{printf "%.0f" $c.WinRate}}% WR</div>
+                            </div>
+                        {{else}}
+                            <div class="podium-slot third podium-slot-empty">
+                                <div class="podium-place">3</div>
+                                <div class="podium-empty-text">Нет данных</div>
+                            </div>
+                        {{end}}
+                    </div>
+                    {{else}}
+                    <div class="player-empty-block">
+                        Для последних 30 дней данные по чемпионам пока не накопились.
+                    </div>
+                    {{end}}
+                </div>
+
+                <div class="champions-period-panel {{if eq .SelectedPeriod "season_2026"}}active{{end}}" data-period-panel="season_2026">
+                    <p class="period-state">{{.PeriodStateSeason}}</p>
+
+                    {{if .TopChampionsSeason}}
+                    <div class="champion-podium">
+                        {{if ge (len .TopChampionsSeason) 2}}
+                            {{$c := index .TopChampionsSeason 1}}
+                            <div class="podium-slot second">
+                                <div class="podium-place">2</div>
+                                <img class="podium-icon" src="{{$c.IconURL}}" alt="{{$c.ChampionName}}" title="{{$c.ChampionName}}">
+                                <div class="podium-name">{{$c.ChampionName}}</div>
+                                <div class="podium-games">{{$c.Games}} игр</div>
+                                <div class="podium-winrate">{{printf "%.0f" $c.WinRate}}% WR</div>
+                            </div>
+                        {{else}}
+                            <div class="podium-slot second podium-slot-empty">
+                                <div class="podium-place">2</div>
+                                <div class="podium-empty-text">Нет данных</div>
+                            </div>
+                        {{end}}
+
+                        {{if ge (len .TopChampionsSeason) 1}}
+                            {{$c := index .TopChampionsSeason 0}}
+                            <div class="podium-slot first">
+                                <div class="podium-place">1</div>
+                                <img class="podium-icon" src="{{$c.IconURL}}" alt="{{$c.ChampionName}}" title="{{$c.ChampionName}}">
+                                <div class="podium-name">{{$c.ChampionName}}</div>
+                                <div class="podium-games">{{$c.Games}} игр</div>
+                                <div class="podium-winrate">{{printf "%.0f" $c.WinRate}}% WR</div>
+                            </div>
+                        {{end}}
+
+                        {{if ge (len .TopChampionsSeason) 3}}
+                            {{$c := index .TopChampionsSeason 2}}
+                            <div class="podium-slot third">
+                                <div class="podium-place">3</div>
+                                <img class="podium-icon" src="{{$c.IconURL}}" alt="{{$c.ChampionName}}" title="{{$c.ChampionName}}">
+                                <div class="podium-name">{{$c.ChampionName}}</div>
+                                <div class="podium-games">{{$c.Games}} игр</div>
+                                <div class="podium-winrate">{{printf "%.0f" $c.WinRate}}% WR</div>
+                            </div>
+                        {{else}}
+                            <div class="podium-slot third podium-slot-empty">
+                                <div class="podium-place">3</div>
+                                <div class="podium-empty-text">Нет данных</div>
+                            </div>
+                        {{end}}
+                    </div>
+                    {{else}}
+                    <div class="player-empty-block">
+                        Для сезона 2026 данные по чемпионам пока не накопились.
+                    </div>
+                    {{end}}
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<script>
+(() => {
+    const root = document.querySelector('[data-period-root]');
+    if (!root) return;
+
+    const buttons = Array.from(root.querySelectorAll('[data-period-target]'));
+    const panels = Array.from(root.querySelectorAll('[data-period-panel]'));
+    const initial = root.getAttribute('data-initial-period') || '30d';
+
+    const applyPeriod = (period, shouldUpdateURL) => {
+        buttons.forEach((button) => {
+            button.classList.toggle('active', button.getAttribute('data-period-target') === period);
+        });
+        panels.forEach((panel) => {
+            panel.classList.toggle('active', panel.getAttribute('data-period-panel') === period);
+        });
+
+        if (!shouldUpdateURL) return;
+        const next = new URL(window.location.href);
+        next.searchParams.set('period', period);
+        window.history.replaceState({}, '', next);
+    };
+
+    buttons.forEach((button) => {
+        button.addEventListener('click', () => {
+            const period = button.getAttribute('data-period-target');
+            if (!period) return;
+            applyPeriod(period, true);
+        });
+    });
+
+    applyPeriod(initial, false);
+})();
+</script>
+{{end}}

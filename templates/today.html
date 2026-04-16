@@ -1,0 +1,108 @@
+{{define "content"}}
+<section class="page-shell today-page">
+    <div class="hero">
+        <div>
+            <div class="eyebrow">СЕГОДНЯШНЯЯ АКТИВНОСТЬ</div>
+            <h2 class="hero-title">Кто играл сегодня</h2>
+            <p class="hero-subtitle">
+                {{.DateLabel}} · Игроков: {{.TotalPlayersToday}} · Матчей: {{.TotalMatchesToday}} · Ладдер обновлен: {{.LeaderboardLastSynced.Format "02.01.2006 15:04:05"}}
+            </p>
+        </div>
+    </div>
+
+    <div class="leaderboard-card">
+        <table class="leaderboard-table today-table">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Игрок</th>
+                    <th>
+                        <a class="table-sort-link {{if eq .SortBy "rank"}}active{{end}}" href="{{todaySortURL .SortBy .SortDir "rank"}}">
+                            Ранг {{todaySortArrow .SortBy .SortDir "rank"}}
+                        </a>
+                    </th>
+                    <th>
+                        <a class="table-sort-link {{if eq .SortBy "matches"}}active{{end}}" href="{{todaySortURL .SortBy .SortDir "matches"}}">
+                            Матчей сегодня {{todaySortArrow .SortBy .SortDir "matches"}}
+                        </a>
+                    </th>
+                    <th>
+                        <a class="table-sort-link {{if eq .SortBy "wr"}}active{{end}}" href="{{todaySortURL .SortBy .SortDir "wr"}}">
+                            WR сегодня {{todaySortArrow .SortBy .SortDir "wr"}}
+                        </a>
+                    </th>
+                    <th>Топ чемпион дня</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{range $idx, $p := .Players}}
+                <tr>
+                    <td>{{add $idx 1}}</td>
+                    <td>
+                        <div class="player-cell">
+                            <div class="profile-icon-wrap">
+                                {{if $p.ProfileIconURL}}
+                                <img class="player-icon" src="{{$p.ProfileIconURL}}" alt="{{$p.Name}} icon">
+                                {{else}}
+                                <div class="player-icon player-icon-placeholder"></div>
+                                {{end}}
+                                {{if gt $p.SummonerLevel 0}}
+                                <span class="summoner-level-badge">{{$p.SummonerLevel}}</span>
+                                {{end}}
+                            </div>
+                            <div class="player-meta">
+                                <div class="player-name">
+                                    {{if $p.Slug}}
+                                    <a href="/player/{{$p.Slug}}" class="player-link">
+                                        {{if $p.TagLine}}
+                                            {{$p.Name}}#{{$p.TagLine}}
+                                        {{else}}
+                                            {{$p.Name}}
+                                        {{end}}
+                                    </a>
+                                    {{else}}
+                                        {{if $p.TagLine}}
+                                            {{$p.Name}}#{{$p.TagLine}}
+                                        {{else}}
+                                            {{$p.Name}}
+                                        {{end}}
+                                    {{end}}
+                                </div>
+                                <div class="player-region">RU</div>
+                            </div>
+                        </div>
+                    </td>
+                    <td>
+                        <div class="rank-main">
+                            {{if $p.RankIconURL}}
+                            <span class="rank-mini-emblem-wrap">
+                                <img class="rank-mini-emblem" src="{{$p.RankIconURL}}" alt="{{$p.Tier}}">
+                            </span>
+                            {{end}}
+                            <span>{{if $p.Tier}}{{$p.Tier}} · {{$p.LP}} LP{{else}}Нет данных в ладдере{{end}}</span>
+                        </div>
+                    </td>
+                    <td>{{$p.MatchesToday}}</td>
+                    <td>{{printf "%.1f" $p.WinRateToday}}%</td>
+                    <td>
+                        <div class="home-player-row">
+                            {{if $p.TopChampionIconURL}}
+                            <img class="champion-icon" src="{{$p.TopChampionIconURL}}" alt="{{$p.TopChampionToday}}" title="{{$p.TopChampionToday}}">
+                            {{else}}
+                            <div class="champion-icon champion-slot-empty"></div>
+                            {{end}}
+                            <div>
+                                <div>{{if $p.TopChampionToday}}{{$p.TopChampionToday}}{{else}}—{{end}}</div>
+                                {{if $p.TopChampionToday}}
+                                <div class="home-preview-sub">{{$p.TopChampionGames}} игр · {{printf "%.1f" $p.TopChampionWinRate}}% WR · KDA {{printf "%.2f" $p.TopChampionKDA}}</div>
+                                {{end}}
+                            </div>
+                        </div>
+                    </td>
+                </tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+</section>
+{{end}}
