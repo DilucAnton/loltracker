@@ -204,7 +204,7 @@ func (s *DBService) GetHomePage() (model.HomePageData, error) {
 	}, nil
 }
 
-func (s *DBService) GetTodayPlayersPage(sortBy, sortDir string) (model.TodayPlayersPageData, error) {
+func (s *DBService) GetTodayPlayersPage(sortBy, sortDir, query string) (model.TodayPlayersPageData, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
@@ -220,6 +220,8 @@ func (s *DBService) GetTodayPlayersPage(sortBy, sortDir string) (model.TodayPlay
 		return model.TodayPlayersPageData{}, err
 	}
 
+	query = strings.TrimSpace(query)
+	players = filterTodayPlayersByQuery(players, query)
 	sortBy, sortDir = normalizeTodaySort(sortBy, sortDir)
 	sortTodayPlayers(players, sortBy, sortDir)
 
@@ -230,10 +232,29 @@ func (s *DBService) GetTodayPlayersPage(sortBy, sortDir string) (model.TodayPlay
 		LeaderboardLastSynced: snapshot.LeaderboardLastSynced,
 		TotalMatchesToday:     snapshot.MatchesToday,
 		TotalPlayersToday:     snapshot.ActivePlayersToday,
+		SearchQuery:           query,
 		SortBy:                sortBy,
 		SortDir:               sortDir,
 		Players:               players,
 	}, nil
+}
+
+func filterTodayPlayersByQuery(players []model.TodayPlayer, query string) []model.TodayPlayer {
+	if query == "" {
+		return players
+	}
+
+	q := strings.ToLower(query)
+	filtered := make([]model.TodayPlayer, 0, len(players))
+	for _, p := range players {
+		name := strings.ToLower(strings.TrimSpace(p.Name))
+		tag := strings.ToLower(strings.TrimSpace(p.TagLine))
+		full := strings.ToLower(strings.TrimSpace(p.Name + "#" + p.TagLine))
+		if strings.Contains(name, q) || strings.Contains(tag, q) || strings.Contains(full, q) {
+			filtered = append(filtered, p)
+		}
+	}
+	return filtered
 }
 
 func normalizeTodaySort(sortBy, sortDir string) (string, string) {

@@ -134,8 +134,9 @@ func (h *Handler) TodayPlayers(w http.ResponseWriter, r *http.Request) {
 
 	sortBy := strings.TrimSpace(r.URL.Query().Get("sort"))
 	sortDir := strings.TrimSpace(r.URL.Query().Get("dir"))
+	query := strings.TrimSpace(r.URL.Query().Get("q"))
 
-	data, err := h.leaderboardService.GetTodayPlayersPage(sortBy, sortDir)
+	data, err := h.leaderboardService.GetTodayPlayersPage(sortBy, sortDir, query)
 	if err != nil {
 		http.Error(w, "failed to load today players page", http.StatusInternalServerError)
 		return

@@ -3,6 +3,8 @@ package web
 import (
 	"fmt"
 	"html/template"
+	"net/url"
+	"strings"
 )
 
 func NewTemplates() (map[string]*template.Template, error) {
@@ -21,7 +23,7 @@ func NewTemplates() (map[string]*template.Template, error) {
 			}
 			return fmt.Sprintf("/leaderboard?page=%d&%s", page, query)
 		},
-		"todaySortURL": func(currentBy, currentDir, target string) string {
+		"todaySortURL": func(currentBy, currentDir, target, query string) string {
 			currentBy = normalizeTodaySortBy(currentBy)
 			currentDir = normalizeTodaySortDir(currentDir)
 			target = normalizeTodaySortBy(target)
@@ -34,14 +36,18 @@ func NewTemplates() (map[string]*template.Template, error) {
 					nextDir = "asc"
 				}
 			}
-			return fmt.Sprintf("/today?sort=%s&dir=%s", target, nextDir)
+			base := fmt.Sprintf("/today?sort=%s&dir=%s", target, nextDir)
+			if strings.TrimSpace(query) == "" {
+				return base
+			}
+			return base + "&q=" + url.QueryEscape(query)
 		},
 		"todaySortArrow": func(currentBy, currentDir, target string) string {
 			currentBy = normalizeTodaySortBy(currentBy)
 			currentDir = normalizeTodaySortDir(currentDir)
 			target = normalizeTodaySortBy(target)
 			if currentBy != target {
-				return ""
+				return "↕"
 			}
 			if currentDir == "asc" {
 				return "↑"

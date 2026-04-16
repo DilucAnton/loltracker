@@ -158,6 +158,7 @@ type TodayPlayersPageData struct {
 	LeaderboardLastSynced time.Time
 	TotalMatchesToday     int
 	TotalPlayersToday     int
+	SearchQuery           string
 	SortBy                string
 	SortDir               string
 	Players               []TodayPlayer

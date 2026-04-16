@@ -10,34 +10,63 @@
         </div>
     </div>
 
+    <div class="panel leaderboard-filters-panel">
+        <div class="leaderboard-filters-grid">
+            <div class="leaderboard-search-wrap">
+                <label class="leaderboard-filter-label" for="todayPlayerSearchInput">Поиск среди игроков, игравших сегодня</label>
+                <div class="leaderboard-search-row">
+                    <input
+                        id="todayPlayerSearchInput"
+                        name="q"
+                        type="text"
+                        value="{{.SearchQuery}}"
+                        class="leaderboard-search-input"
+                        autocomplete="off"
+                        placeholder="Введите ник или ник#тег"
+                    >
+                    <button id="todaySearchApplyButton" class="leaderboard-search-submit" type="button" aria-label="Применить поиск">→</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div class="leaderboard-card">
-        <table class="leaderboard-table today-table">
+        <table class="leaderboard-table today-table" id="todayPlayersTable" data-initial-sort-by="{{.SortBy}}" data-initial-sort-dir="{{.SortDir}}">
             <thead>
                 <tr>
                     <th>#</th>
                     <th>Игрок</th>
                     <th>
-                        <a class="table-sort-link {{if eq .SortBy "rank"}}active{{end}}" href="{{todaySortURL .SortBy .SortDir "rank"}}">
-                            Ранг {{todaySortArrow .SortBy .SortDir "rank"}}
+                        <a class="table-sort-link today-sort-link {{if eq .SortBy "rank"}}active{{end}}" href="#" data-sort="rank">
+                            Ранг <span class="sort-arrow">{{todaySortArrow .SortBy .SortDir "rank"}}</span>
                         </a>
                     </th>
                     <th>
-                        <a class="table-sort-link {{if eq .SortBy "matches"}}active{{end}}" href="{{todaySortURL .SortBy .SortDir "matches"}}">
-                            Матчей сегодня {{todaySortArrow .SortBy .SortDir "matches"}}
+                        <a class="table-sort-link today-sort-link {{if eq .SortBy "matches"}}active{{end}}" href="#" data-sort="matches">
+                            Матчей сегодня <span class="sort-arrow">{{todaySortArrow .SortBy .SortDir "matches"}}</span>
                         </a>
                     </th>
                     <th>
-                        <a class="table-sort-link {{if eq .SortBy "wr"}}active{{end}}" href="{{todaySortURL .SortBy .SortDir "wr"}}">
-                            WR сегодня {{todaySortArrow .SortBy .SortDir "wr"}}
+                        <a class="table-sort-link today-sort-link {{if eq .SortBy "wr"}}active{{end}}" href="#" data-sort="wr">
+                            WR сегодня <span class="sort-arrow">{{todaySortArrow .SortBy .SortDir "wr"}}</span>
                         </a>
                     </th>
                     <th>Топ чемпион дня</th>
                 </tr>
             </thead>
-            <tbody>
+            <tbody id="todayPlayersTableBody">
                 {{range $idx, $p := .Players}}
-                <tr>
-                    <td>{{add $idx 1}}</td>
+                <tr
+                    {{if $p.Slug}}class="row-clickable" data-player-url="/player/{{$p.Slug}}"{{end}}
+                    data-initial-index="{{add $idx 1}}"
+                    data-player-name="{{printf "%s" $p.Name}}"
+                    data-player-tag="{{printf "%s" $p.TagLine}}"
+                    data-player-full="{{printf "%s#%s" $p.Name $p.TagLine}}"
+                    data-rank="{{printf "%d" $p.RankPosition}}"
+                    data-matches="{{printf "%d" $p.MatchesToday}}"
+                    data-wr="{{printf "%.4f" $p.WinRateToday}}"
+                >
+                    <td class="today-rank-index">{{add $idx 1}}</td>
                     <td>
                         <div class="player-cell">
                             <div class="profile-icon-wrap">
@@ -105,4 +134,176 @@
         </table>
     </div>
 </section>
+
+<script>
+(() => {
+    const input = document.getElementById("todayPlayerSearchInput");
+    const applyButton = document.getElementById("todaySearchApplyButton");
+    const table = document.getElementById("todayPlayersTable");
+    const tbody = document.getElementById("todayPlayersTableBody");
+    const sortLinks = Array.from(document.querySelectorAll(".today-sort-link"));
+    if (!input || !table || !tbody || sortLinks.length === 0) return;
+
+    const rows = Array.from(tbody.querySelectorAll("tr"));
+    const state = {
+        query: (input.value || "").trim().toLowerCase(),
+        sortBy: table.dataset.initialSortBy || "",
+        sortDir: table.dataset.initialSortDir || "",
+    };
+
+    const defaultSortDir = (sortBy) => (sortBy === "rank" ? "asc" : "desc");
+
+    const normalize = (value) => String(value || "").trim().toLowerCase();
+
+    const compareRows = (a, b) => {
+        const aRankRaw = parseInt(a.dataset.rank || "0", 10);
+        const bRankRaw = parseInt(b.dataset.rank || "0", 10);
+        const aRank = aRankRaw > 0 ? aRankRaw : 1_000_000;
+        const bRank = bRankRaw > 0 ? bRankRaw : 1_000_000;
+        const aMatches = parseInt(a.dataset.matches || "0", 10);
+        const bMatches = parseInt(b.dataset.matches || "0", 10);
+        const aWR = parseFloat(a.dataset.wr || "0");
+        const bWR = parseFloat(b.dataset.wr || "0");
+        const aName = normalize(a.dataset.playerName);
+        const bName = normalize(b.dataset.playerName);
+        const aInitialIndex = parseInt(a.dataset.initialIndex || "0", 10);
+        const bInitialIndex = parseInt(b.dataset.initialIndex || "0", 10);
+
+        if (!state.sortBy) {
+            return aInitialIndex - bInitialIndex;
+        }
+
+        if (state.sortBy === "rank") {
+            if (aRank !== bRank) return state.sortDir === "asc" ? aRank - bRank : bRank - aRank;
+            if (aMatches !== bMatches) return bMatches - aMatches;
+            return aName.localeCompare(bName);
+        }
+
+        if (state.sortBy === "wr") {
+            if (aWR !== bWR) return state.sortDir === "asc" ? aWR - bWR : bWR - aWR;
+            if (aMatches !== bMatches) return bMatches - aMatches;
+            return aName.localeCompare(bName);
+        }
+
+        if (aMatches !== bMatches) return state.sortDir === "asc" ? aMatches - bMatches : bMatches - aMatches;
+        if (aWR !== bWR) return bWR - aWR;
+        return aName.localeCompare(bName);
+    };
+
+    const ensureEmptyRow = (shouldShow) => {
+        const existing = tbody.querySelector(".today-empty-row");
+        if (!shouldShow) {
+            if (existing) existing.remove();
+            return;
+        }
+        if (existing) return;
+        const tr = document.createElement("tr");
+        tr.className = "today-empty-row";
+        tr.innerHTML = `<td colspan="6" class="search-empty">Ничего не найдено по текущему поиску</td>`;
+        tbody.appendChild(tr);
+    };
+
+    const matchesQuery = (row) => {
+        if (!state.query) return true;
+        const name = normalize(row.dataset.playerName);
+        const tag = normalize(row.dataset.playerTag);
+        const full = normalize(row.dataset.playerFull);
+        return name.includes(state.query) || tag.includes(state.query) || full.includes(state.query);
+    };
+
+    const updateSortUI = () => {
+        sortLinks.forEach((link) => {
+            const sortKey = link.dataset.sort || "matches";
+            const arrow = link.querySelector(".sort-arrow");
+            const isActive = sortKey === state.sortBy;
+            link.classList.toggle("active", isActive);
+            if (!arrow) return;
+            if (!isActive) {
+                arrow.textContent = "↕";
+            } else {
+                arrow.textContent = state.sortDir === "asc" ? "↑" : "↓";
+            }
+        });
+    };
+
+    const render = () => {
+        const visibleRows = rows.filter(matchesQuery).sort(compareRows);
+
+        rows.forEach((row) => {
+            row.hidden = true;
+        });
+
+        visibleRows.forEach((row, index) => {
+            row.hidden = false;
+            const rankCell = row.querySelector(".today-rank-index");
+            if (rankCell) rankCell.textContent = String(index + 1);
+            tbody.appendChild(row);
+        });
+
+        ensureEmptyRow(visibleRows.length === 0);
+        updateSortUI();
+    };
+
+    sortLinks.forEach((link) => {
+        link.addEventListener("click", (event) => {
+            event.preventDefault();
+            const nextSort = link.dataset.sort || "matches";
+            if (state.sortBy === nextSort) {
+                const baseDir = defaultSortDir(nextSort);
+                if (state.sortDir === baseDir) {
+                    state.sortDir = baseDir === "asc" ? "desc" : "asc";
+                } else {
+                    state.sortBy = "";
+                    state.sortDir = "";
+                }
+            } else {
+                state.sortBy = nextSort;
+                state.sortDir = defaultSortDir(nextSort);
+            }
+            render();
+        });
+    });
+
+    let debounceTimer = null;
+    const applySearch = () => {
+        state.query = normalize(input.value);
+        render();
+    };
+
+    input.addEventListener("input", () => {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(applySearch, 60);
+    });
+
+    input.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+            event.preventDefault();
+            applySearch();
+        }
+    });
+
+    if (applyButton) {
+        applyButton.addEventListener("click", (event) => {
+            event.preventDefault();
+            applySearch();
+        });
+    }
+
+    const clickableRows = document.querySelectorAll("tr.row-clickable[data-player-url]");
+    clickableRows.forEach((row) => {
+        row.addEventListener("click", (event) => {
+            const target = event.target;
+            if (target.closest("a, button, input, select, textarea, label")) {
+                return;
+            }
+            const url = row.getAttribute("data-player-url");
+            if (url) {
+                window.location.href = url;
+            }
+        });
+    });
+
+    render();
+})();
+</script>
 {{end}}
