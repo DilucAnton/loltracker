@@ -111,7 +111,7 @@ func buildAPICallGuide() []model.APICallGuide {
 	return []model.APICallGuide{
 		{
 			Call:     "league-exp.entries",
-			Purpose:  "Загрузка текущего RU Apex ladder (CH/GM/Master).",
+			Purpose:  "Загрузка текущего RU ладдера (CH/GM/Master).",
 			WhenUsed: "Background snapshot sync каждые 2 минуты.",
 			CostNote: "Самый тяжелый по объёму: идет постранично по Master.",
 		},

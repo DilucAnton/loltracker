@@ -66,6 +66,7 @@ func (h *AdminHandler) SyncLeaderboard(w http.ResponseWriter, r *http.Request) {
 
 		upserts = append(upserts, leaderboard.PlayerUpsertInput{
 			PUUID:         p.PUUID,
+			SummonerID:    p.SummonerID,
 			GameName:      p.Name,
 			TagLine:       p.TagLine,
 			Region:        "RU",

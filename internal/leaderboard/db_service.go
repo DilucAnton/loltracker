@@ -16,12 +16,14 @@ type DBService struct {
 	pageSize          int
 	championStatsRepo *ChampionStatsRepository
 	playerSyncState   *PlayerSyncStateRepository
+	liveGamesService  *LiveGamesService
 }
 
 func NewDBService(
 	repo *Repository,
 	championStatsRepo *ChampionStatsRepository,
 	playerSyncState *PlayerSyncStateRepository,
+	liveGamesService *LiveGamesService,
 	pageSize int,
 ) *DBService {
 	if pageSize <= 0 {
@@ -33,6 +35,7 @@ func NewDBService(
 		pageSize:          pageSize,
 		championStatsRepo: championStatsRepo,
 		playerSyncState:   playerSyncState,
+		liveGamesService:  liveGamesService,
 	}
 }
 
@@ -237,6 +240,13 @@ func (s *DBService) GetTodayPlayersPage(sortBy, sortDir, query string) (model.To
 		SortDir:               sortDir,
 		Players:               players,
 	}, nil
+}
+
+func (s *DBService) GetLiveGamesPage() (model.LiveGamesPageData, error) {
+	if s.liveGamesService == nil {
+		return model.LiveGamesPageData{}, fmt.Errorf("live games service is not configured")
+	}
+	return s.liveGamesService.GetLiveGamesPage()
 }
 
 func filterTodayPlayersByQuery(players []model.TodayPlayer, query string) []model.TodayPlayer {

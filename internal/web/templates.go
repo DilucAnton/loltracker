@@ -55,6 +55,9 @@ func NewTemplates() (map[string]*template.Template, error) {
 			}
 			return "↓"
 		},
+		"lower": func(value string) string {
+			return strings.ToLower(strings.TrimSpace(value))
+		},
 		"formatMSKDateTime": func(value time.Time) string {
 			if value.IsZero() {
 				return "—"
@@ -125,6 +128,15 @@ func NewTemplates() (map[string]*template.Template, error) {
 		return nil, err
 	}
 	cache["admin_ops"] = adminOpsTmpl
+
+	liveGamesTmpl, err := template.New("base.html").Funcs(funcs).ParseFiles(
+		"templates/base.html",
+		"templates/live_games.html",
+	)
+	if err != nil {
+		return nil, err
+	}
+	cache["live_games"] = liveGamesTmpl
 
 	return cache, nil
 }

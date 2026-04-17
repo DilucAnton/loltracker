@@ -14,6 +14,7 @@ type ChampionIcon struct {
 type Player struct {
 	ID             int64
 	PUUID          string
+	SummonerID     string
 	Slug           string
 	RankPosition   int
 	Name           string

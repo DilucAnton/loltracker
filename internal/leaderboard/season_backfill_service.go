@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"strings"
+	"sync"
 	"time"
 
 	"lol-leaderboard/internal/riot"
@@ -23,6 +24,9 @@ type SeasonBackfillService struct {
 	playerSyncStateRepo *PlayerSyncStateRepository
 	championStatsRepo   *ChampionStatsRepository
 	riotClient          *riot.Client
+
+	mu                    sync.Mutex
+	badRequestCooldownByID map[int64]time.Time
 }
 
 func NewSeasonBackfillService(
@@ -38,6 +42,7 @@ func NewSeasonBackfillService(
 		playerSyncStateRepo: playerSyncStateRepo,
 		championStatsRepo:   championStatsRepo,
 		riotClient:          riotClient,
+		badRequestCooldownByID: make(map[int64]time.Time),
 	}
 }
 
@@ -106,6 +111,13 @@ func (s *SeasonBackfillService) backfillPlayer(
 	ctx context.Context,
 	candidate SeasonBackfillCandidate,
 ) error {
+	s.mu.Lock()
+	cooldownTil := s.badRequestCooldownByID[candidate.ID]
+	s.mu.Unlock()
+	if !cooldownTil.IsZero() && time.Now().Before(cooldownTil) {
+		return nil
+	}
+
 	if strings.TrimSpace(candidate.PUUID) == "" {
 		return nil
 	}
@@ -129,6 +141,46 @@ func (s *SeasonBackfillService) backfillPlayer(
 
 	matchIDs, err := s.riotClient.GetMatchIDsByPUUID(candidate.PUUID, offset, seasonBackfillMatchPageSize)
 	if err != nil {
+		if isBadRequestError(err) {
+			resolvedPUUID, resolvedSummonerID, resolveErr := s.tryResolveIdentifiersByPossibleSummonerID(candidate.PUUID)
+			if resolveErr == nil && strings.TrimSpace(resolvedPUUID) != "" && resolvedPUUID != candidate.PUUID {
+				if repairErr := s.playersRepo.RepairPlayerIdentifiersByID(ctx, candidate.ID, resolvedPUUID, resolvedSummonerID); repairErr != nil {
+					log.Printf("season backfill: identifiers repair failed player_id=%d: %v", candidate.ID, repairErr)
+				}
+				candidate.PUUID = resolvedPUUID
+				matchIDs, err = s.riotClient.GetMatchIDsByPUUID(candidate.PUUID, offset, seasonBackfillMatchPageSize)
+			}
+			if err != nil && isBadRequestError(err) {
+				identity, identityErr := s.playersRepo.GetPlayerByID(ctx, candidate.ID)
+				if identityErr == nil && identity != nil && isResolvableRiotID(identity.GameName, identity.TagLine) {
+					account, errByRiotID := s.riotClient.GetAccountByRiotID(identity.GameName, identity.TagLine)
+					if errByRiotID == nil && account != nil && strings.TrimSpace(account.PUUID) != "" {
+						resolvedPUUID = strings.TrimSpace(account.PUUID)
+						if resolvedPUUID != candidate.PUUID {
+							if repairErr := s.playersRepo.RepairPlayerIdentifiersByID(
+								ctx,
+								candidate.ID,
+								resolvedPUUID,
+								identity.SummonerID,
+							); repairErr != nil {
+								log.Printf("season backfill: repair by riot-id failed player_id=%d: %v", candidate.ID, repairErr)
+							}
+							candidate.PUUID = resolvedPUUID
+						}
+						matchIDs, err = s.riotClient.GetMatchIDsByPUUID(candidate.PUUID, offset, seasonBackfillMatchPageSize)
+					}
+				}
+			}
+		}
+	}
+	if err != nil {
+		if isBadRequestError(err) {
+			s.mu.Lock()
+			s.badRequestCooldownByID[candidate.ID] = time.Now().Add(6 * time.Hour)
+			s.mu.Unlock()
+			_ = s.playerSyncStateRepo.UpdateSeasonBackfillProgress(ctx, candidate.ID, offset, 0, "bad_request", now)
+			return nil
+		}
 		status := "pending"
 		if isRateLimitError(err) {
 			status = "rate_limited"
@@ -276,6 +328,22 @@ func (s *SeasonBackfillService) backfillPlayer(
 	)
 
 	return nil
+}
+
+func (s *SeasonBackfillService) tryResolveIdentifiersByPossibleSummonerID(
+	rawIdentifier string,
+) (resolvedPUUID string, resolvedSummonerID string, err error) {
+	id := strings.TrimSpace(rawIdentifier)
+	if id == "" {
+		return "", "", nil
+	}
+
+	summoner, err := s.riotClient.GetSummonerByID(id)
+	if err != nil || summoner == nil {
+		return "", "", err
+	}
+
+	return strings.TrimSpace(summoner.PUUID), strings.TrimSpace(summoner.ID), nil
 }
 
 func (s *SeasonBackfillService) rebuildChampionStatsSeason2026(ctx context.Context, playerID int64) error {

@@ -104,6 +104,39 @@ func (s *PlayerMatchSyncService) RefreshPlayerRankedSoloDataBySlug(slug string) 
 
 	matchIDs, err := s.riotClient.GetMatchIDsByPUUID(playerIdentity.PUUID, 0, playerMatchSyncBatchSize)
 	if err != nil {
+		if isBadRequestError(err) {
+			resolvedPUUID, resolvedSummonerID, resolveErr := s.tryResolveIdentifiersByPossibleSummonerID(playerIdentity.PUUID)
+			if resolveErr == nil && strings.TrimSpace(resolvedPUUID) != "" && resolvedPUUID != playerIdentity.PUUID {
+				if repairErr := s.playersRepo.RepairPlayerIdentifiersByID(ctx, playerIdentity.ID, resolvedPUUID, resolvedSummonerID); repairErr != nil {
+					log.Printf("player match sync: identifiers repair failed player_id=%d: %v", playerIdentity.ID, repairErr)
+				}
+				playerIdentity.PUUID = resolvedPUUID
+				if strings.TrimSpace(resolvedSummonerID) != "" {
+					playerIdentity.SummonerID = resolvedSummonerID
+				}
+				matchIDs, err = s.riotClient.GetMatchIDsByPUUID(playerIdentity.PUUID, 0, playerMatchSyncBatchSize)
+			}
+			if err != nil && isBadRequestError(err) && isResolvableRiotIDPair(playerIdentity.GameName, playerIdentity.TagLine) {
+				account, errByRiotID := s.riotClient.GetAccountByRiotID(playerIdentity.GameName, playerIdentity.TagLine)
+				if errByRiotID == nil && account != nil && strings.TrimSpace(account.PUUID) != "" {
+					resolvedPUUID = strings.TrimSpace(account.PUUID)
+					if resolvedPUUID != playerIdentity.PUUID {
+						if repairErr := s.playersRepo.RepairPlayerIdentifiersByID(
+							ctx,
+							playerIdentity.ID,
+							resolvedPUUID,
+							playerIdentity.SummonerID,
+						); repairErr != nil {
+							log.Printf("player match sync: repair by riot-id failed player_id=%d: %v", playerIdentity.ID, repairErr)
+						}
+						playerIdentity.PUUID = resolvedPUUID
+					}
+					matchIDs, err = s.riotClient.GetMatchIDsByPUUID(playerIdentity.PUUID, 0, playerMatchSyncBatchSize)
+				}
+			}
+		}
+	}
+	if err != nil {
 		return err
 	}
 
@@ -301,4 +334,36 @@ func isRateLimitError(err error) bool {
 		return false
 	}
 	return strings.Contains(err.Error(), "status 429")
+}
+
+func isResolvableRiotIDPair(gameName, tagLine string) bool {
+	gameName = strings.TrimSpace(gameName)
+	tagLine = strings.TrimSpace(tagLine)
+	if gameName == "" || gameName == "Unknown" {
+		return false
+	}
+	return tagLine != ""
+}
+
+func isBadRequestError(err error) bool {
+	if err == nil {
+		return false
+	}
+	return strings.Contains(err.Error(), "status 400")
+}
+
+func (s *PlayerMatchSyncService) tryResolveIdentifiersByPossibleSummonerID(
+	rawIdentifier string,
+) (resolvedPUUID string, resolvedSummonerID string, err error) {
+	id := strings.TrimSpace(rawIdentifier)
+	if id == "" {
+		return "", "", nil
+	}
+
+	summoner, err := s.riotClient.GetSummonerByID(id)
+	if err != nil || summoner == nil {
+		return "", "", err
+	}
+
+	return strings.TrimSpace(summoner.PUUID), strings.TrimSpace(summoner.ID), nil
 }

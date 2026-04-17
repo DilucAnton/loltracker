@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/static/css/styles.css?v=20260415-level-1">
+    <link rel="stylesheet" href="/static/css/styles.css?v=20260417-live-coming-3">
 </head>
 <body>
     <div class="app-bg">
@@ -22,7 +22,7 @@
             <div class="site-header-shell">
                 <div class="site-header-row">
                     <a class="brand" href="/">
-                        <span class="brand-kicker">RU Apex Tracker</span>
+                        <span class="brand-kicker">RU LoL Tracker</span>
                         <span class="brand-title">RU Checker</span>
                         <span class="brand-sub">Актуальная аналитика по серверу RU</span>
                     </a>
@@ -32,6 +32,7 @@
                         {{if ne .PageKind "player"}}
                         <a class="header-link {{if eq .PageKind "today"}}active{{end}}" href="/today">Кто играл сегодня</a>
                         {{end}}
+                        <a class="header-link {{if eq .PageKind "live"}}active{{end}}" href="/live-games">Игры сейчас</a>
                         <a class="header-link {{if eq .PageKind "leaderboard"}}active{{end}}" href="/leaderboard">Лидерборд</a>
                     </nav>
                 </div>

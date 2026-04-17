@@ -81,6 +81,16 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+
+	err = db.RunMigrations(postgresDB, "migrations/011_players_summoner_id.sql")
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	err = db.RunMigrations(postgresDB, "migrations/012_players_enrichment_quarantine.sql")
+	if err != nil {
+		log.Fatal(err)
+	}
 	log.Println("migrations applied successfully")
 
 	templates, err := web.NewTemplates()
@@ -111,7 +121,8 @@ func main() {
 		championStatsRepo,
 		riotClient,
 	)
-	dbService := leaderboard.NewDBService(repo, championStatsRepo, playerSyncStateRepo, 100)
+	liveGamesService := leaderboard.NewLiveGamesService(repo, playersRepo, riotClient)
+	dbService := leaderboard.NewDBService(repo, championStatsRepo, playerSyncStateRepo, liveGamesService, 100)
 	opsService := leaderboard.NewOpsService(repo, syncRunsRepo, playerSyncStateRepo, riotClient)
 
 	playerPageSyncService := playerMatchSyncService
@@ -160,6 +171,7 @@ func main() {
 
 					upserts = append(upserts, leaderboard.PlayerUpsertInput{
 						PUUID:         p.PUUID,
+						SummonerID:    p.SummonerID,
 						GameName:      p.Name,
 						TagLine:       p.TagLine,
 						Region:        "RU",
@@ -251,7 +263,7 @@ func main() {
 			defer ticker.Stop()
 
 			runEnrichment := func() {
-				err := riotService.EnrichMissingPlayers(20)
+				err := riotService.EnrichMissingPlayers(8)
 				if err != nil {
 					log.Printf("background enrichment failed: %v", err)
 				}
@@ -294,6 +306,7 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", handler.Home)
 	mux.HandleFunc("/today", handler.TodayPlayers)
+	mux.HandleFunc("/live-games", handler.LiveGames)
 	mux.HandleFunc("/leaderboard", handler.Leaderboard)
 	mux.HandleFunc("/api/players/search", handler.SearchPlayers)
 	mux.HandleFunc("/player/", handler.PlayerPage)

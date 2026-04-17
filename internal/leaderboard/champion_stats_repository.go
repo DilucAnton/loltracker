@@ -58,6 +58,11 @@ func (r *ChampionStatsRepository) ReplacePlayerChampionStats(
 				losses,
 				updated_at
 			) VALUES ($1, $2, $3, $4, $5, $6, NOW())
+			ON CONFLICT (player_id, champion_name, period_type) DO UPDATE
+			SET games = EXCLUDED.games,
+			    wins = EXCLUDED.wins,
+			    losses = EXCLUDED.losses,
+			    updated_at = NOW()
 		`,
 			playerID,
 			stat.ChampionName,

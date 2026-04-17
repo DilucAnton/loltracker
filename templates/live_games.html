@@ -1,0 +1,311 @@
+{{define "content"}}
+<section class="page-shell live-games-page live-coming-page">
+    <div class="hero">
+        <div>
+            <div class="eyebrow">LIVE SPECTATOR · RU LADDER</div>
+            <h2 class="hero-title">Игры ладдера прямо сейчас</h2>
+            <p class="hero-subtitle">
+                Демо-матчей: {{.GamesCount}} · Игроков в карточках: {{.ApexPlayingNow}} · Обновлено: {{formatMSKTime .GeneratedAt}}
+            </p>
+            <p class="hero-subtitle">Интерфейс обновляется каждые <strong id="liveMockCountdown">{{.AutoRefreshSeconds}}</strong>с (демо-таймер)</p>
+        </div>
+        <a class="sync-button" href="/live-games">Обновить макет</a>
+    </div>
+
+    <div class="panel live-notice-panel live-coming-notice">
+        <p class="live-notice-text"><strong>Демо-режим.</strong> {{.Notice}} Реальные live-матчи будут подключены после финальной интеграции Spectator API.</p>
+    </div>
+
+    <div class="live-games-grid live-games-grid-mock">
+        {{range .Games}}
+        <article id="game-{{.GameID}}" class="live-game-card panel live-game-card-mock">
+            <header class="live-game-head">
+                <span>{{.QueueLabel}}</span>
+                <span class="live-game-head-right">
+                    <span class="live-head-pill">Демо</span>
+                    <span class="live-game-duration" data-start-ms="{{.GameStartTimeUnix}}">00:00</span>
+                </span>
+            </header>
+            <div class="live-game-body">
+                <div class="live-team-col">
+                    {{range .BlueTeam}}
+                    <div
+                        class="live-player-row {{if .IsApex}}is-apex tier-{{lower .Tier}} live-player-row-clickable{{else}}is-outsider{{end}}"
+                        {{if and .IsApex .Slug}}data-player-url="/player/{{.Slug}}"{{end}}
+                    >
+                        <div class="live-player-meta">
+                            {{if .IsApex}}
+                                {{if .Slug}}
+                                <a class="live-player-link" href="/player/{{.Slug}}">{{.DisplayName}}</a>
+                                {{else}}
+                                <span class="live-player-name">{{.DisplayName}}</span>
+                                {{end}}
+                                <span class="live-player-rank">#{{.RankPosition}} · {{.Tier}} {{.LP}} LP</span>
+                            {{else}}
+                                {{if .OPGGURL}}
+                                <a class="live-player-link live-outsider-link" href="{{.OPGGURL}}" target="_blank" rel="noopener noreferrer">{{.DisplayName}}</a>
+                                {{else}}
+                                <span class="live-player-name">{{.DisplayName}}</span>
+                                {{end}}
+                                <span class="live-player-rank live-outsider-rank">вне ладдера</span>
+                            {{end}}
+                        </div>
+                        {{if .ChampionIconURL}}
+                        <img class="live-champion-icon" src="{{.ChampionIconURL}}" alt="Champion {{.ChampionID}}">
+                        {{else}}
+                        <span class="live-champion-icon champion-slot-empty"></span>
+                        {{end}}
+                    </div>
+                    {{end}}
+                </div>
+
+                <div class="live-team-col">
+                    {{range .RedTeam}}
+                    <div
+                        class="live-player-row {{if .IsApex}}is-apex tier-{{lower .Tier}} live-player-row-clickable{{else}}is-outsider{{end}}"
+                        {{if and .IsApex .Slug}}data-player-url="/player/{{.Slug}}"{{end}}
+                    >
+                        <div class="live-player-meta">
+                            {{if .IsApex}}
+                                {{if .Slug}}
+                                <a class="live-player-link" href="/player/{{.Slug}}">{{.DisplayName}}</a>
+                                {{else}}
+                                <span class="live-player-name">{{.DisplayName}}</span>
+                                {{end}}
+                                <span class="live-player-rank">#{{.RankPosition}} · {{.Tier}} {{.LP}} LP</span>
+                            {{else}}
+                                {{if .OPGGURL}}
+                                <a class="live-player-link live-outsider-link" href="{{.OPGGURL}}" target="_blank" rel="noopener noreferrer">{{.DisplayName}}</a>
+                                {{else}}
+                                <span class="live-player-name">{{.DisplayName}}</span>
+                                {{end}}
+                                <span class="live-player-rank live-outsider-rank">вне ладдера</span>
+                            {{end}}
+                        </div>
+                        {{if .ChampionIconURL}}
+                        <img class="live-champion-icon" src="{{.ChampionIconURL}}" alt="Champion {{.ChampionID}}">
+                        {{else}}
+                        <span class="live-champion-icon champion-slot-empty"></span>
+                        {{end}}
+                    </div>
+                    {{end}}
+                </div>
+            </div>
+        </article>
+        {{end}}
+    </div>
+
+    <div class="panel leaderboard-filters-panel live-players-filter-panel">
+        <div class="leaderboard-filters-grid">
+            <div class="leaderboard-search-wrap">
+                <label class="leaderboard-filter-label" for="livePlayersSearchInput">Поиск среди игроков из карточек (демо)</label>
+                <div class="leaderboard-search-row">
+                    <input id="livePlayersSearchInput" type="text" class="leaderboard-search-input" autocomplete="off" placeholder="Введите ник или ник#тег">
+                    <button id="livePlayersSearchApplyButton" class="leaderboard-search-submit" type="button" aria-label="Применить поиск">→</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="leaderboard-card">
+        <table class="leaderboard-table live-players-table live-players-table-mock" id="livePlayersTable">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Игрок</th>
+                    <th>Ранг</th>
+                    <th>Матч</th>
+                    <th>Чемпион</th>
+                    <th>Источник</th>
+                </tr>
+            </thead>
+            <tbody id="livePlayersTableBody">
+                {{range .PlayingApex}}
+                <tr
+                    class="live-player-index-row"
+                    data-game-id="{{.GameID}}"
+                    {{if .Slug}}data-profile-url="/player/{{.Slug}}"{{end}}
+                    data-player-name="{{.Name}}"
+                    data-player-tag="{{.TagLine}}"
+                    data-player-full="{{.DisplayName}}"
+                >
+                    <td>{{.RankPosition}}</td>
+                    <td>
+                        <div class="player-cell">
+                            <div class="profile-icon-wrap">
+                                {{if .ProfileIconURL}}
+                                <img class="player-icon" src="{{.ProfileIconURL}}" alt="{{.DisplayName}}">
+                                {{else}}
+                                <div class="player-icon player-icon-placeholder"></div>
+                                {{end}}
+                            </div>
+                            <div class="player-meta">
+                                <span class="player-link">{{.DisplayName}}</span>
+                            </div>
+                        </div>
+                    </td>
+                    <td>{{.Tier}} · {{.LP}} LP</td>
+                    <td><a class="live-game-id-link" href="#game-{{.GameID}}">#{{.GameID}}</a></td>
+                    <td>
+                        <div class="live-player-champion-cell">
+                            {{if .ChampionIconURL}}
+                            <img class="champion-icon" src="{{.ChampionIconURL}}" alt="Champion {{.ChampionID}}">
+                            {{else}}
+                            <span class="champion-icon champion-slot-empty"></span>
+                            {{end}}
+                        </div>
+                    </td>
+                    <td><span class="status-pill status-pill-mock">Демо из базы</span></td>
+                </tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<script>
+(() => {
+    const countdownEl = document.getElementById("liveMockCountdown");
+    const refreshSeconds = {{.AutoRefreshSeconds}};
+    let left = refreshSeconds;
+
+    if (countdownEl) {
+        setInterval(() => {
+            left -= 1;
+            if (left <= 0) {
+                left = refreshSeconds;
+            }
+            countdownEl.textContent = String(left);
+        }, 1000);
+    }
+
+    const formatDuration = (seconds) => {
+        const safe = Math.max(0, seconds | 0);
+        const h = Math.floor(safe / 3600);
+        const m = Math.floor((safe % 3600) / 60);
+        const s = safe % 60;
+        if (h > 0) {
+            return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+        }
+        return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    };
+
+    const durationNodes = Array.from(document.querySelectorAll(".live-game-duration[data-start-ms]"));
+    const tickDurations = () => {
+        const now = Date.now();
+        durationNodes.forEach((node) => {
+            const startMs = Number(node.dataset.startMs || "0");
+            if (!Number.isFinite(startMs) || startMs <= 0) {
+                node.textContent = "00:00";
+                return;
+            }
+            const diffSec = Math.floor((now - startMs) / 1000);
+            node.textContent = formatDuration(diffSec);
+        });
+    };
+    tickDurations();
+    setInterval(tickDurations, 1000);
+
+    const input = document.getElementById("livePlayersSearchInput");
+    const applyButton = document.getElementById("livePlayersSearchApplyButton");
+    const tbody = document.getElementById("livePlayersTableBody");
+    if (!input || !tbody) return;
+
+    const rows = Array.from(tbody.querySelectorAll("tr.live-player-index-row"));
+    const normalize = (v) => String(v || "").trim().toLowerCase();
+
+    const ensureEmptyRow = (show) => {
+        const existing = tbody.querySelector(".live-empty-row");
+        if (!show) {
+            if (existing) existing.remove();
+            return;
+        }
+        if (existing) return;
+        const tr = document.createElement("tr");
+        tr.className = "live-empty-row";
+        tr.innerHTML = `<td colspan="6" class="search-empty">Ничего не найдено по текущему поиску</td>`;
+        tbody.appendChild(tr);
+    };
+
+    const applySearch = () => {
+        const q = normalize(input.value);
+        let shown = 0;
+        rows.forEach((row) => {
+            const name = normalize(row.dataset.playerName);
+            const tag = normalize(row.dataset.playerTag);
+            const full = normalize(row.dataset.playerFull);
+            const visible = !q || name.includes(q) || tag.includes(q) || full.includes(q);
+            row.hidden = !visible;
+            if (visible) shown += 1;
+        });
+        ensureEmptyRow(shown === 0);
+    };
+
+    let debounceTimer = null;
+    input.addEventListener("input", () => {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(applySearch, 60);
+    });
+    input.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+            event.preventDefault();
+            applySearch();
+        }
+    });
+    if (applyButton) {
+        applyButton.addEventListener("click", applySearch);
+    }
+
+    const gameCards = Array.from(document.querySelectorAll(".live-game-card"));
+    const playerRows = Array.from(document.querySelectorAll(".live-player-row-clickable[data-player-url]"));
+
+    playerRows.forEach((row) => {
+        row.addEventListener("click", (event) => {
+            if (event.target && event.target.closest("a")) {
+                return;
+            }
+            event.stopPropagation();
+            const targetURL = row.getAttribute("data-player-url");
+            if (targetURL) {
+                window.location.href = targetURL;
+            }
+        });
+    });
+
+    const selectIndexRow = (row) => {
+        const gameID = row.dataset.gameId;
+        if (!gameID) return;
+        const card = document.getElementById(`game-${gameID}`);
+        if (!card) return;
+
+        document.querySelectorAll(".live-player-index-row.live-player-index-row-active").forEach((item) => {
+            item.classList.remove("live-player-index-row-active");
+        });
+        row.classList.add("live-player-index-row-active");
+
+        gameCards.forEach((item) => {
+            item.classList.remove("live-game-card-highlighted");
+            item.classList.remove("live-game-card-flash");
+        });
+        card.classList.add("live-game-card-highlighted");
+        card.classList.add("live-game-card-flash");
+
+        card.scrollIntoView({ behavior: "smooth", block: "start" });
+        window.setTimeout(() => {
+            card.classList.remove("live-game-card-highlighted");
+            card.classList.remove("live-game-card-flash");
+        }, 1800);
+    };
+
+    rows.forEach((row) => {
+        row.addEventListener("click", (event) => {
+            if (event.target && event.target.closest("a")) {
+                return;
+            }
+            selectIndexRow(row);
+        });
+    });
+
+})();
+</script>
+{{end}}

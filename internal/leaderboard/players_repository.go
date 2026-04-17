@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 	"strings"
+	"time"
 )
 
 type PlayersRepository struct {
@@ -14,6 +15,7 @@ type PlayersRepository struct {
 type PlayerIdentity struct {
 	ID            int64
 	PUUID         string
+	SummonerID    string
 	GameName      string
 	TagLine       string
 	Region        string
@@ -24,6 +26,7 @@ type PlayerIdentity struct {
 
 type PlayerUpsertInput struct {
 	PUUID         string
+	SummonerID    string
 	GameName      string
 	TagLine       string
 	Region        string
@@ -34,6 +37,7 @@ type PlayerUpsertInput struct {
 type PlayerEnrichmentCandidate struct {
 	ID            int64
 	PUUID         string
+	SummonerID    string
 	GameName      string
 	TagLine       string
 	ProfileIconID int
@@ -65,6 +69,7 @@ func buildSafeSlug(gameName, tagLine string) string {
 func (r *PlayersRepository) UpsertPlayerByPUUID(
 	ctx context.Context,
 	puuid string,
+	summonerID string,
 	gameName string,
 	tagLine string,
 	region string,
@@ -77,6 +82,7 @@ func (r *PlayersRepository) UpsertPlayerByPUUID(
 	err := r.db.QueryRowContext(ctx, `
 		INSERT INTO players (
 			puuid,
+			summoner_id,
 			game_name,
 			tag_line,
 			region,
@@ -91,16 +97,30 @@ func (r *PlayersRepository) UpsertPlayerByPUUID(
 			$1,
 			NULLIF($2, ''),
 			NULLIF($3, ''),
-			$4,
-			NULLIF($5, 0),
+			NULLIF($4, ''),
+			$5,
 			NULLIF($6, 0),
-			NULLIF($7, ''),
+			NULLIF($7, 0),
+			CASE
+				WHEN NULLIF($8, '') IS NULL THEN NULL
+				WHEN EXISTS (
+					SELECT 1
+					FROM players p2
+					WHERE p2.slug = NULLIF($8, '')
+				) THEN NULL
+				ELSE NULLIF($8, '')
+			END,
 			'snapshot-sync',
 			NOW(),
 			NOW()
 		)
 		ON CONFLICT (puuid) DO UPDATE
-		SET game_name = CASE
+		SET summoner_id = CASE
+				WHEN EXCLUDED.summoner_id IS NOT NULL AND EXCLUDED.summoner_id <> ''
+				THEN EXCLUDED.summoner_id
+				ELSE players.summoner_id
+			END,
+		    game_name = CASE
 				WHEN EXCLUDED.game_name IS NOT NULL AND EXCLUDED.game_name <> 'Unknown'
 				THEN EXCLUDED.game_name
 				ELSE players.game_name
@@ -122,7 +142,14 @@ func (r *PlayersRepository) UpsertPlayerByPUUID(
 				ELSE players.summoner_level
 			END,
 		    slug = CASE
-				WHEN EXCLUDED.slug IS NOT NULL AND EXCLUDED.slug <> ''
+				WHEN EXCLUDED.slug IS NOT NULL
+				  AND EXCLUDED.slug <> ''
+				  AND NOT EXISTS (
+						SELECT 1
+						FROM players p2
+						WHERE p2.slug = EXCLUDED.slug
+						  AND p2.id <> players.id
+				  )
 				THEN EXCLUDED.slug
 				ELSE players.slug
 			END,
@@ -134,7 +161,7 @@ func (r *PlayersRepository) UpsertPlayerByPUUID(
 		    last_seen_in_leaderboard_at = NOW(),
 		    updated_at = NOW()
 		RETURNING id
-	`, puuid, gameName, tagLine, region, profileIconID, summonerLevel, slug).Scan(&id)
+	`, puuid, summonerID, gameName, tagLine, region, profileIconID, summonerLevel, slug).Scan(&id)
 
 	if err != nil {
 		return 0, fmt.Errorf("upsert player by puuid: %w", err)
@@ -149,11 +176,12 @@ func (r *PlayersRepository) BulkUpsertPlayersByPUUID(ctx context.Context, player
 	}
 
 	var sb strings.Builder
-	args := make([]any, 0, len(players)*7)
+	args := make([]any, 0, len(players)*8)
 
 	sb.WriteString(`
 		INSERT INTO players (
 			puuid,
+			summoner_id,
 			game_name,
 			tag_line,
 			region,
@@ -173,7 +201,7 @@ func (r *PlayersRepository) BulkUpsertPlayersByPUUID(ctx context.Context, player
 		}
 
 		sb.WriteString(fmt.Sprintf(
-			"($%d, NULLIF($%d, ''), NULLIF($%d, ''), $%d, NULLIF($%d, 0), NULLIF($%d, 0), NULLIF($%d, ''), 'snapshot-sync', NOW(), NOW())",
+			"($%d, NULLIF($%d, ''), NULLIF($%d, ''), NULLIF($%d, ''), $%d, NULLIF($%d, 0), NULLIF($%d, 0), CASE WHEN NULLIF($%d, '') IS NULL THEN NULL WHEN EXISTS (SELECT 1 FROM players p2 WHERE p2.slug = NULLIF($%d, '')) THEN NULL ELSE NULLIF($%d, '') END, 'snapshot-sync', NOW(), NOW())",
 			valueIndex,
 			valueIndex+1,
 			valueIndex+2,
@@ -181,10 +209,14 @@ func (r *PlayersRepository) BulkUpsertPlayersByPUUID(ctx context.Context, player
 			valueIndex+4,
 			valueIndex+5,
 			valueIndex+6,
+			valueIndex+7,
+			valueIndex+7,
+			valueIndex+7,
 		))
 
 		args = append(args,
 			p.PUUID,
+			p.SummonerID,
 			p.GameName,
 			p.TagLine,
 			p.Region,
@@ -193,12 +225,17 @@ func (r *PlayersRepository) BulkUpsertPlayersByPUUID(ctx context.Context, player
 			buildSafeSlug(p.GameName, p.TagLine),
 		)
 
-		valueIndex += 7
+		valueIndex += 8
 	}
 
 	sb.WriteString(`
 		ON CONFLICT (puuid) DO UPDATE
-		SET game_name = CASE
+		SET summoner_id = CASE
+				WHEN EXCLUDED.summoner_id IS NOT NULL AND EXCLUDED.summoner_id <> ''
+				THEN EXCLUDED.summoner_id
+				ELSE players.summoner_id
+			END,
+		    game_name = CASE
 				WHEN EXCLUDED.game_name IS NOT NULL AND EXCLUDED.game_name <> 'Unknown'
 				THEN EXCLUDED.game_name
 				ELSE players.game_name
@@ -220,7 +257,14 @@ func (r *PlayersRepository) BulkUpsertPlayersByPUUID(ctx context.Context, player
 				ELSE players.summoner_level
 			END,
 		    slug = CASE
-				WHEN EXCLUDED.slug IS NOT NULL AND EXCLUDED.slug <> ''
+				WHEN EXCLUDED.slug IS NOT NULL
+				  AND EXCLUDED.slug <> ''
+				  AND NOT EXISTS (
+						SELECT 1
+						FROM players p2
+						WHERE p2.slug = EXCLUDED.slug
+						  AND p2.id <> players.id
+				  )
 				THEN EXCLUDED.slug
 				ELSE players.slug
 			END,
@@ -291,6 +335,83 @@ func (r *PlayersRepository) GetPlayerIDsByPUUIDs(ctx context.Context, puuids []s
 	return result, nil
 }
 
+func (r *PlayersRepository) UpdateSummonerIDByPUUID(
+	ctx context.Context,
+	puuid string,
+	summonerID string,
+) error {
+	if strings.TrimSpace(puuid) == "" || strings.TrimSpace(summonerID) == "" {
+		return nil
+	}
+
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE players
+		SET summoner_id = $2,
+		    updated_at = NOW()
+		WHERE puuid = $1
+		  AND (summoner_id IS NULL OR summoner_id = '')
+	`, puuid, summonerID)
+	if err != nil {
+		return fmt.Errorf("update summoner id by puuid: %w", err)
+	}
+
+	return nil
+}
+
+func (r *PlayersRepository) RepairPlayerIdentifiersByID(
+	ctx context.Context,
+	playerID int64,
+	resolvedPUUID string,
+	resolvedSummonerID string,
+) error {
+	if playerID <= 0 {
+		return nil
+	}
+
+	resolvedPUUID = strings.TrimSpace(resolvedPUUID)
+	resolvedSummonerID = strings.TrimSpace(resolvedSummonerID)
+
+	if resolvedPUUID == "" && resolvedSummonerID == "" {
+		return nil
+	}
+
+	if resolvedPUUID != "" {
+		res, err := r.db.ExecContext(ctx, `
+			UPDATE players p
+			SET puuid = $2,
+			    summoner_id = COALESCE(NULLIF($3, ''), p.summoner_id),
+			    updated_at = NOW()
+			WHERE p.id = $1
+			  AND NOT EXISTS (
+				SELECT 1
+				FROM players px
+				WHERE px.puuid = $2
+				  AND px.id <> $1
+			  )
+		`, playerID, resolvedPUUID, resolvedSummonerID)
+		if err != nil {
+			return fmt.Errorf("repair player identifiers (puuid+summoner_id): %w", err)
+		}
+		if affected, _ := res.RowsAffected(); affected > 0 {
+			return nil
+		}
+	}
+
+	if resolvedSummonerID != "" {
+		_, err := r.db.ExecContext(ctx, `
+			UPDATE players
+			SET summoner_id = $2,
+			    updated_at = NOW()
+			WHERE id = $1
+		`, playerID, resolvedSummonerID)
+		if err != nil {
+			return fmt.Errorf("repair player identifiers (summoner_id): %w", err)
+		}
+	}
+
+	return nil
+}
+
 func (r *PlayersRepository) GetIdentityByPUUID(ctx context.Context, puuid string) (*PlayerIdentity, error) {
 	if strings.TrimSpace(puuid) == "" {
 		return nil, nil
@@ -302,6 +423,7 @@ func (r *PlayersRepository) GetIdentityByPUUID(ctx context.Context, puuid string
 		SELECT
 			id,
 			puuid,
+			COALESCE(summoner_id, ''),
 			COALESCE(game_name, ''),
 			COALESCE(tag_line, ''),
 			COALESCE(region, ''),
@@ -314,6 +436,7 @@ func (r *PlayersRepository) GetIdentityByPUUID(ctx context.Context, puuid string
 	`, puuid).Scan(
 		&identity.ID,
 		&identity.PUUID,
+		&identity.SummonerID,
 		&identity.GameName,
 		&identity.TagLine,
 		&identity.Region,
@@ -343,6 +466,7 @@ func (r *PlayersRepository) GetPlayerBySlug(ctx context.Context, slug string) (*
 		SELECT
 			id,
 			puuid,
+			COALESCE(summoner_id, ''),
 			COALESCE(game_name, ''),
 			COALESCE(tag_line, ''),
 			COALESCE(region, ''),
@@ -355,6 +479,7 @@ func (r *PlayersRepository) GetPlayerBySlug(ctx context.Context, slug string) (*
 	`, slug).Scan(
 		&identity.ID,
 		&identity.PUUID,
+		&identity.SummonerID,
 		&identity.GameName,
 		&identity.TagLine,
 		&identity.Region,
@@ -368,6 +493,49 @@ func (r *PlayersRepository) GetPlayerBySlug(ctx context.Context, slug string) (*
 			return nil, nil
 		}
 		return nil, fmt.Errorf("get player by slug: %w", err)
+	}
+
+	return &identity, nil
+}
+
+func (r *PlayersRepository) GetPlayerByID(ctx context.Context, id int64) (*PlayerIdentity, error) {
+	if id <= 0 {
+		return nil, nil
+	}
+
+	var identity PlayerIdentity
+
+	err := r.db.QueryRowContext(ctx, `
+		SELECT
+			id,
+			puuid,
+			COALESCE(summoner_id, ''),
+			COALESCE(game_name, ''),
+			COALESCE(tag_line, ''),
+			COALESCE(region, ''),
+			COALESCE(profile_icon_id, 0),
+			COALESCE(summoner_level, 0),
+			COALESCE(slug, '')
+		FROM players
+		WHERE id = $1
+		LIMIT 1
+	`, id).Scan(
+		&identity.ID,
+		&identity.PUUID,
+		&identity.SummonerID,
+		&identity.GameName,
+		&identity.TagLine,
+		&identity.Region,
+		&identity.ProfileIconID,
+		&identity.SummonerLevel,
+		&identity.Slug,
+	)
+
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("get player by id: %w", err)
 	}
 
 	return &identity, nil
@@ -416,24 +584,32 @@ func (r *PlayersRepository) GetPlayersNeedingEnrichment(ctx context.Context, lim
 
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT
-			id,
-			puuid,
-			COALESCE(game_name, ''),
-			COALESCE(tag_line, ''),
-			COALESCE(profile_icon_id, 0),
-			COALESCE(summoner_level, 0)
-		FROM players
-		WHERE puuid NOT LIKE 'synthetic:%'
+			p.id,
+			p.puuid,
+			COALESCE(p.summoner_id, ''),
+			COALESCE(p.game_name, ''),
+			COALESCE(p.tag_line, ''),
+			COALESCE(p.profile_icon_id, 0),
+			COALESCE(p.summoner_level, 0)
+		FROM players p
+		INNER JOIN leaderboard_current lc
+			ON lc.player_id = p.id
+			AND lc.queue_type = 'RANKED_SOLO_5x5'
+		WHERE p.puuid NOT LIKE 'synthetic:%'
 		  AND (
-				game_name IS NULL
-				OR game_name = ''
-				OR game_name = 'Unknown'
-				OR tag_line IS NULL
-				OR tag_line = ''
-				OR summoner_level IS NULL
-				OR summoner_level = 0
+				p.enrichment_disabled_until IS NULL
+				OR p.enrichment_disabled_until <= NOW()
 		  )
-		ORDER BY updated_at ASC
+		  AND (
+				p.game_name IS NULL
+				OR p.game_name = ''
+				OR p.game_name = 'Unknown'
+				OR p.tag_line IS NULL
+				OR p.tag_line = ''
+				OR p.summoner_level IS NULL
+				OR p.summoner_level = 0
+		  )
+		ORDER BY p.updated_at ASC
 		LIMIT $1
 	`, limit)
 	if err != nil {
@@ -448,6 +624,7 @@ func (r *PlayersRepository) GetPlayersNeedingEnrichment(ctx context.Context, lim
 		if err := rows.Scan(
 			&p.ID,
 			&p.PUUID,
+			&p.SummonerID,
 			&p.GameName,
 			&p.TagLine,
 			&p.ProfileIconID,
@@ -464,6 +641,48 @@ func (r *PlayersRepository) GetPlayersNeedingEnrichment(ctx context.Context, lim
 	}
 
 	return players, nil
+}
+
+func (r *PlayersRepository) SetEnrichmentCooldown(
+	ctx context.Context,
+	playerID int64,
+	until time.Time,
+	lastError string,
+) error {
+	if playerID <= 0 {
+		return nil
+	}
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE players
+		SET enrichment_disabled_until = $2,
+		    enrichment_last_error = NULLIF($3, ''),
+		    updated_at = NOW()
+		WHERE id = $1
+	`, playerID, until, strings.TrimSpace(lastError))
+	if err != nil {
+		return fmt.Errorf("set enrichment cooldown: %w", err)
+	}
+	return nil
+}
+
+func (r *PlayersRepository) ClearEnrichmentCooldown(
+	ctx context.Context,
+	playerID int64,
+) error {
+	if playerID <= 0 {
+		return nil
+	}
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE players
+		SET enrichment_disabled_until = NULL,
+		    enrichment_last_error = NULL,
+		    updated_at = NOW()
+		WHERE id = $1
+	`, playerID)
+	if err != nil {
+		return fmt.Errorf("clear enrichment cooldown: %w", err)
+	}
+	return nil
 }
 
 func (r *PlayersRepository) GetSeasonBackfillCandidates(
@@ -486,6 +705,10 @@ func (r *PlayersRepository) GetSeasonBackfillCandidates(
 		WHERE lc.queue_type = 'RANKED_SOLO_5x5'
 		  AND p.puuid NOT LIKE 'synthetic:%'
 		  AND pss.season_backfill_completed_at IS NULL
+		  AND (
+				COALESCE(pss.season_backfill_status, 'pending') <> 'bad_request'
+				OR COALESCE(pss.season_backfill_last_run_at, TO_TIMESTAMP(0)) <= NOW() - INTERVAL '6 hours'
+		  )
 		ORDER BY
 			COALESCE(pss.season_backfill_last_run_at, TO_TIMESTAMP(0)) ASC,
 			lc.rank_position ASC
@@ -533,6 +756,10 @@ func (r *PlayersRepository) GetSeasonBackfillOngoingCandidates(
 		WHERE lc.queue_type = 'RANKED_SOLO_5x5'
 		  AND p.puuid NOT LIKE 'synthetic:%'
 		  AND pss.season_backfill_completed_at IS NULL
+		  AND (
+				COALESCE(pss.season_backfill_status, 'pending') <> 'bad_request'
+				OR COALESCE(pss.season_backfill_last_run_at, TO_TIMESTAMP(0)) <= NOW() - INTERVAL '6 hours'
+		  )
 		ORDER BY
 			COALESCE(pss.season_backfill_last_run_at, TO_TIMESTAMP(0)) ASC,
 			COALESCE(pss.season_backfill_offset, 0) DESC,
